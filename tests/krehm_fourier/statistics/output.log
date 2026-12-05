@@ -1,0 +1,57 @@
+
+****************************************************************
+
+             ██████  ████
+            ███░░███░░███
+           ░███ ░░░  ░███  █████ ████  ██████   █████
+          ███████    ░███ ░░███ ░███  ███░░███ ███░░
+         ░░░███░     ░███  ░███ ░███ ░███ ░░░ ░░█████
+           ░███      ░███  ░███ ░███ ░███  ███ ░░░░███
+           █████     █████ ░░████████░░██████  ██████
+          ░░░░░     ░░░░░   ░░░░░░░░  ░░░░░░  ░░░░░░
+
+****************************************************************
+
+2026-12-05 04:16:19
+Version: 0.1.dev506+g3ad3f0961
+
+System: KREHMFourier
+Solver: FourierSolver
+Precision: single
+Dealiasing method: phase-shift (polyhedral, standard) 
+Effective solved grid: (nz, nx, ny) = (121, 121, 121)
+Timestepping method: Shu-Osher Runge-Kutta 3 (continuous)
+cuFFT wrapper: flucs
+netCDF output group: 0
+Hyperdissipation: kz    (adaptive, normalised)
+Hyperdissipation: kperp (adaptive, normalised)
+Forcing method: phase
+[KREHMFourierPhaseForcing] Forcing applied on a total of 24 modes.
+Initial condition reality error: 0.000e+00
+Total number of solved modes: 1164955 / 2097152 (55.55%)
+
+[KREHMFourier] WARNING: Skipping linear matrix check.
+
+(0) NVIDIA A100-SXM4-80GB: 0.693 / 79.250 GB (0.87%)
+(1) NVIDIA A100-SXM4-80GB: 0.416 / 79.250 GB (0.53%)
+(2) NVIDIA A100-SXM4-80GB: 0.416 / 79.250 GB (0.53%)
+(3) NVIDIA A100-SXM4-80GB: 0.416 / 79.250 GB (0.53%)
+
+Starting at time 0.000e+00, dt 2.000e-02
+(4.503e+01) Est. wall time: 00:00:06:07 (2026-12-05 04:23:32)
+(8.205e+01) Est. wall time: 00:00:06:49 (2026-12-05 04:24:51)
+(1.188e+02) Est. wall time: 00:00:06:17 (2026-12-05 04:24:54)
+(1.533e+02) Est. wall time: 00:00:06:04 (2026-12-05 04:25:19)
+(1.882e+02) Est. wall time: 00:00:05:24 (2026-12-05 04:25:14)
+(2.224e+02) Est. wall time: 00:00:04:54 (2026-12-05 04:25:21)
+(2.575e+02) Est. wall time: 00:00:04:10 (2026-12-05 04:25:13)
+(2.927e+02) Est. wall time: 00:00:03:34 (2026-12-05 04:25:13)
+(3.267e+02) Est. wall time: 00:00:03:05 (2026-12-05 04:25:20)
+(3.606e+02) Est. wall time: 00:00:02:29 (2026-12-05 04:25:20)
+(3.937e+02) Est. wall time: 00:00:01:56 (2026-12-05 04:25:24)
+(4.290e+02) Est. wall time: 00:00:01:13 (2026-12-05 04:25:17)
+(4.637e+02) Est. wall time: 00:00:00:37 (2026-12-05 04:25:18)
+(4.962e+02) Est. wall time: 00:00:00:04 (2026-12-05 04:25:21)
+Finished at time 5.000e+02, dt 3.240e-03
+flucs given in 8 minutes, 33 seconds (141347 steps).
+
