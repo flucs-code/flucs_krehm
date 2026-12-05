@@ -10,6 +10,7 @@ import pytest
 from flucs.postprocessing import FlucsPostProcessing
 from flucs.testing import create_test_system
 from flucs.utilities.log_handler import FlucsLogHandler
+from flucs.utilities.messages import flucsprint
 from netCDF4 import Dataset
 
 TRANSIENT_TIME = 100.0
@@ -296,15 +297,6 @@ def test_average_outputs(tmp_path):
                 weights = 1 / np.maximum(np.abs(k[shell_mask]), fundamental)
 
                 if filename == "output.1d.nc":
-                    # Compare shapes, normalised after forcing exclusion.
-                    # Leave identically zero spectra unchanged.
-                    actual_peak = np.max(np.abs(actual_average))
-                    expected_peak = np.max(np.abs(expected_average))
-                    if actual_peak > 0:
-                        actual_average /= actual_peak
-                    if expected_peak > 0:
-                        expected_average /= expected_peak
-
                     # Symmetric relative RMS error over the whole spectrum.
                     difference = actual_average - expected_average
                     error = np.sqrt(np.average(difference**2, weights=weights))
@@ -312,8 +304,12 @@ def test_average_outputs(tmp_path):
                         (actual_average**2 + expected_average**2) / 2,
                         weights=weights,
                     )
+
+                    # Handle identically zero outputs
                     if mean_squared != 0:
                         error /= np.sqrt(mean_squared)
+
+                    # Tolerance is higher for more variable hyperdissipation
                     tolerance = (
                         0.30 if name.endswith("_hyperdissipation") else 0.20
                     )
@@ -328,6 +324,12 @@ def test_average_outputs(tmp_path):
                 else:
                     pass
 
+                flucsprint(
+                    f"RMS error = {error:.3e}, tolerance = {tolerance:.3e} "
+                    f"({filename}: {path})",
+                    source=test_average_outputs,
+                )
                 assert error <= tolerance, (
-                    f"{path}: RMS error {error:.2%} exceeds {tolerance:.0%}"
+                    f"{path}: RMS error = {error:.3e} "
+                    f"exceeds tolerance = {tolerance:.3e}"
                 )
