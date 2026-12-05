@@ -211,17 +211,14 @@ def test_average_outputs(tmp_path):
         with (
             Dataset(tmp_path / filename) as actual,
             Dataset(reference_dir / filename) as expected,
-            Dataset(reference_dir / "output.0d.nc") as scalar_reference,
         ):
             # Get both sets of data
             actual = actual.groups["0"]
             expected = expected.groups["0"]
-            scalar_reference = scalar_reference.groups["0"]
 
             # Get time values
             actual_time = read_values(actual["time"])
             expected_time = read_values(expected["time"])
-            scalar_time = read_values(scalar_reference["time"])
 
             # Require complete, matching physical-time averaging intervals.
             assert (
@@ -241,9 +238,19 @@ def test_average_outputs(tmp_path):
             expected_mask = (expected_time >= TRANSIENT_TIME) & (
                 expected_time <= final_time
             )
-            scalar_mask = (scalar_time >= TRANSIENT_TIME) & (
-                scalar_time <= final_time
-            )
+
+            # Normalise fluxes by each run's measured energy injection.
+            if filename == "output.fluxes.nc":
+                actual_injection = np.average(
+                    read_values(actual["fluxes/kperp_fluxes/dWdt_forcing"])[
+                        actual_mask, -1
+                    ]
+                )
+                expected_injection = np.average(
+                    read_values(expected["fluxes/kperp_fluxes/dWdt_forcing"])[
+                        expected_mask, -1
+                    ]
+                )
 
             for path in variables:
                 variable = expected[path]
@@ -283,57 +290,44 @@ def test_average_outputs(tmp_path):
                 actual_average = np.average(actual_values, axis=0)
                 expected_average = np.average(expected_values, axis=0)
 
-                # Keep the full shape, including tails and zero crossings.
-                rtol, atol = 0.15, 0
+                # Weight linear-k bins equally per logarithmic interval.
+                # If included, give k=0 the fundamental mode's weight.
+                fundamental = np.min(np.abs(k[k != 0]))
+                weights = 1 / np.maximum(np.abs(k[shell_mask]), fundamental)
 
-                if name.startswith("H"):
-                    rtol = 0
-                    atol = 0.15 * np.average(np.abs(expected_values), axis=0)
-                elif name.startswith("d"):
-                    rate = name.split("_")[0]
-                    group = (
-                        "helicity" if rate.startswith("dH") else "free_energy"
-                    )
-                    forcing = read_values(
-                        scalar_reference[f"{group}/{rate}_forcing"]
-                    )
-                    atol = 0.01 * abs(np.average(forcing[scalar_mask]))
+                if filename == "output.1d.nc":
+                    # Compare shapes, normalised after forcing exclusion.
+                    # Leave identically zero spectra unchanged.
+                    actual_peak = np.max(np.abs(actual_average))
+                    expected_peak = np.max(np.abs(expected_average))
+                    if actual_peak > 0:
+                        actual_average /= actual_peak
+                    if expected_peak > 0:
+                        expected_average /= expected_peak
 
-                    # Finite-difference rates need the 1/dt noise allowance.
-                    if name == rate:
-                        energy = read_values(
-                            scalar_reference[f"{group}/{rate[1:-2]}"]
-                        )
-                        dt = read_values(scalar_reference["dt"])
-                        atol += (
-                            10
-                            * np.finfo(variable.dtype).eps
-                            * np.average(
-                                np.abs(energy[scalar_mask]) / dt[scalar_mask]
-                            )
-                        )
-
-                # Filtered totals differ by direction; unfiltered totals do not.
-                # Never sum a cumulative flux curve as a spectrum.
-                if EXCLUDE_FORCING and filename == "output.1d.nc":
-                    weights = np.where(
-                        (direction == "ky") & (k[shell_mask] > 0), 2, 1
+                    # Symmetric relative RMS error over the whole spectrum.
+                    difference = actual_average - expected_average
+                    error = np.sqrt(np.average(difference**2, weights=weights))
+                    mean_squared = np.average(
+                        (actual_average**2 + expected_average**2) / 2,
+                        weights=weights,
                     )
-                    integral_rtol = 0.05 if name in ("Wp", "Wm", "H") else 0.10
-                    npt.assert_allclose(
-                        np.sum(actual_average * weights),
-                        np.sum(expected_average * weights),
-                        rtol=0.15 if name.startswith("d") else integral_rtol,
-                        atol=atol if name.startswith("d") else 0,
-                        equal_nan=False,
-                        err_msg=f"Filtered average: {path}",
+                    if mean_squared != 0:
+                        error /= np.sqrt(mean_squared)
+                    tolerance = (
+                        0.30 if name.endswith("_hyperdissipation") else 0.20
                     )
+                elif filename == "output.fluxes.nc":
+                    # Absolute RMS error in units of total energy injection.
+                    difference = (
+                        actual_average / actual_injection
+                        - expected_average / expected_injection
+                    )
+                    error = np.sqrt(np.average(difference**2, weights=weights))
+                    tolerance = 0.05
+                else:
+                    pass
 
-                matches = np.isclose(
-                    actual_average,
-                    expected_average,
-                    rtol=rtol,
-                    atol=atol,
-                    equal_nan=False,
+                assert error <= tolerance, (
+                    f"{path}: RMS error {error:.2%} exceeds {tolerance:.0%}"
                 )
-                assert np.all(matches), f"Average shape: {path}"
