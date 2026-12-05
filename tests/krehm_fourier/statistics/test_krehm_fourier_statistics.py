@@ -16,6 +16,20 @@ TRANSIENT_TIME = 100.0
 EXCLUDE_FORCING = True
 
 ################################################################################
+# Helpers
+################################################################################
+
+
+def read_values(variable):
+    """
+    Read in double precision, preserving missing data as NaNs. This ensures that
+    discrepancies are due to the output data, rather than making comparisons in 
+    single precision.
+    """
+    return np.asarray(np.ma.filled(variable[:], np.nan), dtype=np.float64)
+
+
+################################################################################
 # Tests
 ################################################################################
 
@@ -24,7 +38,8 @@ EXCLUDE_FORCING = True
 @pytest.mark.slow
 def test_average_outputs(tmp_path):
     """
-    Reproduce invariant averages, spectra and fluxes after the initial transient
+    Test internal consistency in the new run, and compare to the reference 
+    statistics from the original single-precision run. 
     """
     reference_dir = pl.Path(__file__).parent
 
@@ -38,14 +53,20 @@ def test_average_outputs(tmp_path):
             solver,
             _,
         ):
+            # Reference final time
             final_time = flucs_input["time.tfinal"]
+
+            # Reference forcing upper bounds
             forcing_kperp_max = flucs_input["forcing.range_kperp"][1]
+            forcing_kz_max = flucs_input["forcing.range_kz"][1]
+
+            # Run the solver
             solver.run()
 
     # -------------------------------------------------------------------------
-    # Internal consistency: use all modes, including the forcing scales.
+    # Internal consistency checks
     # -------------------------------------------------------------------------
-    spectral_variables = FlucsPostProcessing.get_netcdf_variables(
+    variables = FlucsPostProcessing.get_netcdf_variables(
         tmp_path / "output.1d.nc", ignore=("time", "dt", "input_file")
     )
     with (
@@ -53,46 +74,46 @@ def test_average_outputs(tmp_path):
         Dataset(tmp_path / "output.1d.nc") as spectra,
         Dataset(tmp_path / "output.fluxes.nc") as fluxes,
     ):
-        scalar_output = scalars.groups["0"]
-        spectral_output = spectra.groups["0"]
-        flux_output = fluxes.groups["0"]
-        scalar_time = np.ma.filled(scalar_output["time"][:], np.nan)
-        spectral_time = np.ma.filled(spectral_output["time"][:], np.nan)
-        flux_time = np.ma.filled(flux_output["time"][:], np.nan)
+        # Extract data from the 0th output group (only one new run)
+        scalars = scalars.groups["0"]
+        spectra = spectra.groups["0"]
+        fluxes = fluxes.groups["0"]
 
-        # Match the less frequent spectra and fluxes to saved scalar samples.
+        # Get time values
+        scalar_time = read_values(scalars["time"])
+        spectral_time = read_values(spectra["time"])
+        flux_time = read_values(fluxes["time"])
+
+        # Match the less frequent outputs to saved scalar samples.
         spectral_indices = np.searchsorted(scalar_time, spectral_time)
         flux_indices = np.searchsorted(scalar_time, flux_time)
         npt.assert_array_equal(scalar_time[spectral_indices], spectral_time)
         npt.assert_array_equal(scalar_time[flux_indices], flux_time)
 
-        for path in spectral_variables:
-            variable = spectral_output[path]
+        for path in variables:
+            variable = spectra[path]
             if variable.dimensions[0] != "time":
                 continue
+            diagnostic, spectrum, name = path.split("/")
+            scalar_group = scalars[diagnostic.removesuffix("_1d")]
+            values = read_values(variable)
 
-            diagnostic, spectrum_name, name = path.split("/")
-            scalar_diagnostic = diagnostic.removesuffix("_1d")
-            values = np.array(
-                np.ma.filled(variable[:], np.nan), dtype=np.float64
-            )
-
-            # ky stores only the non-negative half of the Fourier spectrum.
-            if spectrum_name == "ky_spectra":
+            # Restore the missing negative ky half before summing.
+            if spectrum == "ky_spectra":
                 values[:, 1:] *= 2
 
-            # Spectra combine the separately saved dissipation components.
-            scalar_group = scalar_output[scalar_diagnostic]
+            # Scalar output separates the hyperdissipation components.
+            scalar_names = [name]
             if name.endswith("_hyperdissipation"):
-                scalar_values = np.zeros_like(scalar_time)
-                for component in ("kz", "kx", "ky", "kperp", "kmod"):
-                    scalar_values += np.ma.filled(
-                        scalar_group[f"{name}_{component}"][:], np.nan
-                    )
-            else:
-                scalar_values = np.ma.filled(scalar_group[name][:], np.nan)
+                scalar_names = [
+                    f"{name}_{axis}"
+                    for axis in ("kz", "kx", "ky", "kperp", "kmod")
+                ]
+            scalar_values = sum(
+                read_values(scalar_group[n]) for n in scalar_names
+            )
 
-            # Allow reduction roundoff and cancellation in signed spectra.
+            # Compare summed values at all times
             eps = np.finfo(variable.dtype).eps
             matches = np.isclose(
                 np.sum(values, axis=1),
@@ -103,9 +124,12 @@ def test_average_outputs(tmp_path):
             )
             assert np.all(matches), f"Scalar and shell sum: {path}"
 
-        # Check the cumulative endpoints and budgets for each invariant.
-        flux_mask = (flux_time >= TRANSIENT_TIME) & (flux_time <= final_time)
-        cumulative = flux_output["fluxes/kperp_fluxes"]
+        # Check budgets (including nonlinear terms)
+        time_mask = (flux_time >= TRANSIENT_TIME) & (flux_time <= final_time)
+        dt = read_values(fluxes["dt"])
+        fluxes = fluxes["fluxes/kperp_fluxes"] # re-alias for clarity
+
+        # Iterate over the free energy and helicity budgets
         for diagnostic, invariant, rate in (
             ("free_energy", "W", "dWdt"),
             ("free_energy", "Wp", "dWpdt"),
@@ -114,83 +138,73 @@ def test_average_outputs(tmp_path):
             ("helicity", "Hp", "dHpdt"),
             ("helicity", "Hm", "dHmdt"),
         ):
-            scalar_group = scalar_output[diagnostic]
-            forcing = np.ma.filled(
-                scalar_group[f"{rate}_forcing"][:], np.nan
-            )[flux_indices]
-            injection_rate = np.average(forcing[flux_mask])
-            eps = np.finfo(cumulative[rate].dtype).eps
+            scalar_group = scalars[diagnostic]
 
-            # Differencing two invariant reductions amplifies roundoff by 1/dt.
-            invariant_values = np.ma.filled(
-                scalar_group[invariant][:], np.nan
-            )[flux_indices]
-            dt = np.ma.filled(flux_output["dt"][:], np.nan)
-            roundoff = 10 * eps * np.abs(invariant_values) / dt
+            # Get forcing
+            forcing = read_values(scalar_group[f"{rate}_forcing"])[flux_indices]
+            injection = abs(np.average(forcing[time_mask]))
 
-            for term in ("forcing", "hyperdissipation", "", "error"):
-                # Scalar budget errors are saved only for the total invariants.
-                if term == "error" and invariant not in ("W", "H"):
-                    continue
-                name = rate if term == "" else f"{rate}_{term}"
-                endpoint = np.ma.filled(cumulative[name][:, -1], np.nan)
-                if term == "hyperdissipation":
-                    scalar_values = np.zeros_like(scalar_time)
-                    for component in ("kz", "kx", "ky", "kperp", "kmod"):
-                        scalar_values += np.ma.filled(
-                            scalar_group[f"{name}_{component}"][:], np.nan
-                        )
-                else:
-                    scalar_values = np.ma.filled(scalar_group[name][:], np.nan)
+            # Compute the roundoff noise floor allowed for the budget residuals
+            eps = np.finfo(fluxes[rate].dtype).eps
+            energy = read_values(scalar_group[invariant])[flux_indices]
+            roundoff = 10 * eps * np.abs(energy) / dt
 
-                # Only finite differences and their residual need the dt factor.
-                atol = roundoff if term in ("", "error") else 0
-                matches = np.isclose(
-                    endpoint, scalar_values[flux_indices],
-                    rtol=10 * eps, atol=atol, equal_nan=False,
-                )
-                assert np.all(matches), (
-                    f"Scalar and cumulative endpoint: {name}"
-                )
-
-            # Only total free energy and helicity are nonlinear invariants.
-            # The Elsasser contributions can exchange energy/helicity.
+            # Construct budgets
+            names = [rate, f"{rate}_forcing", f"{rate}_hyperdissipation"]
             if invariant in ("W", "H"):
-                nonlinear = np.ma.filled(
-                    cumulative[f"{rate}_nonlinear"][:, -1], np.nan
+                names.append(f"{rate}_error")
+            for name in names:
+                scalar_names = [name]
+                if name.endswith("_hyperdissipation"):
+                    scalar_names = [
+                        f"{name}_{axis}"
+                        for axis in ("kz", "kx", "ky", "kperp", "kmod")
+                    ]
+                scalar_values = sum(
+                    read_values(scalar_group[n]) for n in scalar_names
                 )
+
+                # Finite differences and their residual amplify noise by 1/dt.
+                atol = roundoff if name in (rate, f"{rate}_error") else 0
+                matches = np.isclose(
+                    read_values(fluxes[name])[:, -1],
+                    scalar_values[flux_indices],
+                    rtol=10 * eps,
+                    atol=atol,
+                    equal_nan=False,
+                )
+                assert np.all(matches), f"Scalar and flux endpoint: {name}"
+
+            # Check that the free energy and helicity both have no nonlinear 
+            # transfer in their total budget (nonlinear invariants)
+            if invariant in ("W", "H"):
+                nonlinear = read_values(fluxes[f"{rate}_nonlinear"])[:, -1]
                 npt.assert_allclose(
-                    nonlinear[flux_mask], 0,
-                    rtol=0, atol=100 * eps * abs(injection_rate),
+                    nonlinear[time_mask],
+                    0,
+                    rtol=0,
+                    atol=100 * eps * injection,
                     equal_nan=False,
                     err_msg=f"Total nonlinear transfer: {invariant}",
                 )
 
-            # The budget residual includes timestepping error and roundoff.
-            # Check its average magnitude at every cumulative cutoff.
-            residual = np.ma.filled(
-                cumulative[f"{rate}_error"][:], np.nan
-            )
+            # Bound the residual magnitude, not its signed average.
+            residual = read_values(fluxes[f"{rate}_error"])
             npt.assert_allclose(
-                np.average(np.abs(residual[flux_mask]), axis=0), 0,
+                np.average(np.abs(residual[time_mask]), axis=0),
+                0,
                 rtol=0,
-                atol=(
-                    0.01 * abs(injection_rate)
-                    + np.average(roundoff[flux_mask])
-                ),
+                atol=0.01 * injection + np.average(roundoff[time_mask]),
                 equal_nan=False,
-                err_msg=f"Average absolute budget residual: {invariant}",
+                err_msg=f"Budget residual: {invariant}",
             )
 
     # -------------------------------------------------------------------------
-    # Reference statistics: average over the same physical-time interval.
+    # Reference statistics checks
     # -------------------------------------------------------------------------
-    for filename in ("output.0d.nc", "output.1d.nc", "output.fluxes.nc"):
-        # Retained scalar quantities must be formed from perpendicular spectra.
-        # Other 1D projections cannot be filtered by perpendicular wavenumber.
-        if EXCLUDE_FORCING and filename == "output.0d.nc":
-            continue
+    for filename in ("output.1d.nc", "output.fluxes.nc"):
 
+        # Get all variables
         variables = FlucsPostProcessing.get_netcdf_variables(
             reference_dir / filename, ignore=("time", "dt", "input_file")
         )
@@ -199,21 +213,28 @@ def test_average_outputs(tmp_path):
             Dataset(reference_dir / filename) as expected,
             Dataset(reference_dir / "output.0d.nc") as scalar_reference,
         ):
-            actual_output = actual.groups["0"]
-            expected_output = expected.groups["0"]
-            scalar_output = scalar_reference.groups["0"]
-            actual_time = np.ma.filled(actual_output["time"][:], np.nan)
-            expected_time = np.ma.filled(expected_output["time"][:], np.nan)
-            scalar_time = np.ma.filled(scalar_output["time"][:], np.nan)
+            # Get both sets of data
+            actual = actual.groups["0"]
+            expected = expected.groups["0"]
+            scalar_reference = scalar_reference.groups["0"]
 
-            # Both runs must cover the complete averaging interval.
+            # Get time values
+            actual_time = read_values(actual["time"])
+            expected_time = read_values(expected["time"])
+            scalar_time = read_values(scalar_reference["time"])
+
+            # Require complete, matching physical-time averaging intervals.
             assert (
                 actual_time[0] <= TRANSIENT_TIME < final_time <= actual_time[-1]
             )
             assert (
-                expected_time[0] <= TRANSIENT_TIME
-                < final_time <= expected_time[-1]
+                expected_time[0]
+                <= TRANSIENT_TIME
+                < final_time
+                <= expected_time[-1]
             )
+
+            # Construct masks
             actual_mask = (actual_time >= TRANSIENT_TIME) & (
                 actual_time <= final_time
             )
@@ -225,108 +246,94 @@ def test_average_outputs(tmp_path):
             )
 
             for path in variables:
-                variable = expected_output[path]
+                variable = expected[path]
                 if variable.dimensions[0] != "time":
                     continue
-                name = variable.name
+                diagnostic, reduction, name = path.split("/")
 
-                # Bound budget errors above rather than matching their noise.
+                # Budget errors are handled above by the diagnostics
                 if name.endswith("_error"):
                     continue
-                if EXCLUDE_FORCING and "/kperp_" not in path:
-                    continue
 
-                actual_values = np.array(
-                    np.ma.filled(actual_output[path][:], np.nan),
-                    dtype=np.float64,
+                direction = reduction.removesuffix("_spectra").removesuffix(
+                    "_fluxes"
                 )
-                expected_values = np.array(
-                    np.ma.filled(variable[:], np.nan), dtype=np.float64
-                )
-                shell_mask = None
-                if variable.ndim == 2:
-                    # Spectra and cumulative fluxes keep their own shell grids.
-                    coordinate_path = path.rsplit("/", 1)[0]
-                    coordinate_path = coordinate_path.removesuffix("_spectra")
-                    coordinate_path = coordinate_path.removesuffix("_fluxes")
-                    actual_k = np.ma.filled(
-                        actual_output[coordinate_path][:], np.nan
-                    )
-                    expected_k = np.ma.filled(
-                        expected_output[coordinate_path][:], np.nan
-                    )
-                    npt.assert_array_equal(actual_k, expected_k)
-                    shell_mask = np.ones_like(expected_k, dtype=bool)
-                    if EXCLUDE_FORCING:
-                        shell_mask = expected_k > forcing_kperp_max
-                    assert np.any(shell_mask)
+                coordinate = f"{diagnostic}/{direction}"
+                k = read_values(expected[coordinate])
+                npt.assert_array_equal(read_values(actual[coordinate]), k)
 
-                actual_average = np.average(
-                    actual_values[actual_mask], axis=0
+                # Exclude forced modes. This is very conservative for kx and ky
+                # spectra, and exact for kperp and kz spectra
+                forcing_k_max = (
+                    forcing_kz_max if direction == "kz" else forcing_kperp_max
                 )
-                expected_average = np.average(
-                    expected_values[expected_mask], axis=0
+                shell_mask = (
+                    np.abs(k) > forcing_k_max
+                    if EXCLUDE_FORCING
+                    else np.ones_like(k, dtype=bool)
                 )
+                assert np.any(shell_mask)
 
-                # Compare full curves, allowing cancellation in signed spectra.
-                rtol = 0.15
-                atol = 0
+                actual_values = read_values(actual[path])[actual_mask][
+                    :, shell_mask
+                ]
+                expected_values = read_values(variable)[expected_mask][
+                    :, shell_mask
+                ]
+                actual_average = np.average(actual_values, axis=0)
+                expected_average = np.average(expected_values, axis=0)
+
+                # Keep the full shape, including tails and zero crossings.
+                rtol, atol = 0.15, 0
+
                 if name.startswith("H"):
                     rtol = 0
-                    atol = 0.15 * np.average(
-                        np.abs(expected_values[expected_mask]), axis=0
-                    )
+                    atol = 0.15 * np.average(np.abs(expected_values), axis=0)
                 elif name.startswith("d"):
                     rate = name.split("_")[0]
-                    diagnostic = (
+                    group = (
                         "helicity" if rate.startswith("dH") else "free_energy"
                     )
-                    forcing = np.ma.filled(
-                        scalar_output[f"{diagnostic}/{rate}_forcing"][:],
-                        np.nan,
+                    forcing = read_values(
+                        scalar_reference[f"{group}/{rate}_forcing"]
                     )
-                    injection_rate = np.average(forcing[scalar_mask])
-                    atol = 0.01 * abs(injection_rate)
+                    atol = 0.01 * abs(np.average(forcing[scalar_mask]))
 
-                    # Finite differences also carry eps * invariant / dt.
+                    # Finite-difference rates need the 1/dt noise allowance.
                     if name == rate:
-                        invariant = rate[1:-2]
-                        invariant_values = np.ma.filled(
-                            scalar_output[f"{diagnostic}/{invariant}"][:],
-                            np.nan,
+                        energy = read_values(
+                            scalar_reference[f"{group}/{rate[1:-2]}"]
                         )
-                        dt = np.ma.filled(scalar_output["dt"][:], np.nan)
-                        atol += 10 * np.finfo(variable.dtype).eps * np.average(
-                            np.abs(invariant_values[scalar_mask])
-                            / dt[scalar_mask]
+                        dt = read_values(scalar_reference["dt"])
+                        atol += (
+                            10
+                            * np.finfo(variable.dtype).eps
+                            * np.average(
+                                np.abs(energy[scalar_mask]) / dt[scalar_mask]
+                            )
                         )
 
-                # Integrals detect systematic shifts within pointwise bounds.
-                if filename == "output.1d.nc":
-                    weights = np.ones(expected_values.shape[1])
-                    if "/ky_spectra/" in path:
-                        weights[1:] = 2
-                    if shell_mask is not None:
-                        weights = weights * shell_mask
-                    integral_rtol = (
-                        0.05 if name in ("Wp", "Wm", "H") else 0.10
+                # Filtered totals differ by direction; unfiltered totals do not.
+                # Never sum a cumulative flux curve as a spectrum.
+                if EXCLUDE_FORCING and filename == "output.1d.nc":
+                    weights = np.where(
+                        (direction == "ky") & (k[shell_mask] > 0), 2, 1
                     )
+                    integral_rtol = 0.05 if name in ("Wp", "Wm", "H") else 0.10
                     npt.assert_allclose(
                         np.sum(actual_average * weights),
                         np.sum(expected_average * weights),
                         rtol=0.15 if name.startswith("d") else integral_rtol,
                         atol=atol if name.startswith("d") else 0,
                         equal_nan=False,
-                        err_msg=f"Integrated average: {path}",
+                        err_msg=f"Filtered average: {path}",
                     )
 
-                if shell_mask is not None:
-                    actual_average = actual_average[shell_mask]
-                    expected_average = expected_average[shell_mask]
-                    if np.ndim(atol):
-                        atol = atol[shell_mask]
                 matches = np.isclose(
-                    actual_average, expected_average,
-                    rtol=rtol, atol=atol, equal_nan=False,
+                    actual_average,
+                    expected_average,
+                    rtol=rtol,
+                    atol=atol,
+                    equal_nan=False,
                 )
-                assert np.all(matches), f"Average {path}"
+                assert np.all(matches), f"Average shape: {path}"
