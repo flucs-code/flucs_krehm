@@ -3,12 +3,10 @@ import pathlib as pl
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 from flucs.postprocessing import FlucsPostProcessing
 
 
 def plot_fluxes_free_energy(post, args):
-
     # Alias arguments
     dimension_name = args.dimension
     groups = args.groups
@@ -30,7 +28,6 @@ def plot_fluxes_free_energy(post, args):
 
     # Iterate over output files
     for index, nc_path in enumerate(nc_paths):
-
         # Assign identifiers
         sim_label = pl.Path(nc_path).parent.name
         sim_color = plt.cm.rainbow(np.linspace(0, 1, len(nc_paths)))[index]
@@ -94,7 +91,7 @@ def plot_fluxes_free_energy(post, args):
             forcing_flux = (
                 dWdt_forcing[:, -1, None] - dWdt_forcing[:, mask]
             ) / energy_injection_rate
-            
+
             hyperdissipation_flux = (
                 -dWdt_hyperdissipation[:, mask] / energy_injection_rate
             )
@@ -127,7 +124,6 @@ def plot_fluxes_free_energy(post, args):
 
         # Plot nonlinear flux evolution over time
         if args.time:
-
             # Initialise individual plot
             fig_time, ax_time = plt.subplots(1, 1, layout="constrained")
             fig_name_time = (
@@ -175,7 +171,9 @@ def plot_fluxes_free_energy(post, args):
             colorbar.set_label("Time")
 
             ax_time.axhline(0.0, color="grey", linestyle="solid", linewidth=1.0)
-            ax_time.axhline(1.0, color="grey", linestyle="dotted", linewidth=1.0)
+            ax_time.axhline(
+                1.0, color="grey", linestyle="dotted", linewidth=1.0
+            )
             ax_time.set_xlabel(dimension_name)
             ax_time.set_ylabel(r"$\Pi_W/\epsilon_W$")
             ax_time.set_xscale("log")
@@ -216,7 +214,6 @@ def plot_fluxes_free_energy(post, args):
 
 
 if __name__ == "__main__":
-
     # Setup parser
     parser = argparse.ArgumentParser(
         parents=[FlucsPostProcessing.parser()],

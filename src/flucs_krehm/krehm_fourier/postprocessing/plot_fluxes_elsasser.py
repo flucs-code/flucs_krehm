@@ -3,12 +3,10 @@ import pathlib as pl
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 from flucs.postprocessing import FlucsPostProcessing
 
 
 def plot_fluxes_elsasser(post, args):
-
     # Alias arguments
     dimension_name = args.dimension
     groups = args.groups
@@ -42,7 +40,6 @@ def plot_fluxes_elsasser(post, args):
 
     # Iterate over output files
     for index, nc_path in enumerate(nc_paths):
-
         # Assign identifiers
         sim_label = pl.Path(nc_path).parent.name
         sim_color = plt.cm.rainbow(np.linspace(0, 1, len(nc_paths)))[index]
@@ -126,10 +123,9 @@ def plot_fluxes_elsasser(post, args):
                 forcing_flux = (
                     dWdt_forcing[:, -1, None] - dWdt_forcing[:, mask]
                 ) / energy_injection_rate
-                
+
                 hyperdissipation_flux = (
-                    -dWdt_hyperdissipation[:, mask]
-                    / energy_injection_rate
+                    -dWdt_hyperdissipation[:, mask] / energy_injection_rate
                 )
 
                 forcing_flux_avg = np.nanmean(forcing_flux[mask_time], axis=0)
@@ -165,7 +161,6 @@ def plot_fluxes_elsasser(post, args):
 
         # Plot nonlinear flux evolution over time
         if args.time:
-
             # Initialise individual plot
             fig_time, axs_time = plt.subplots(
                 2, 1, layout="constrained", sharex=True, sharey=True
@@ -277,7 +272,6 @@ def plot_fluxes_elsasser(post, args):
 
 
 if __name__ == "__main__":
-
     # Setup parser
     parser = argparse.ArgumentParser(
         parents=[FlucsPostProcessing.parser()],
@@ -331,9 +325,7 @@ if __name__ == "__main__":
         "-b",
         action="store_true",
         default=False,
-        help=(
-            "Additionally plot forcing and hyperdissipation terms."
-        ),
+        help=("Additionally plot forcing and hyperdissipation terms."),
     )
 
     args = parser.parse_args()

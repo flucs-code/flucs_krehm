@@ -3,12 +3,10 @@ import pathlib as pl
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 from flucs.postprocessing import FlucsPostProcessing
 
 
 def plot_fluxes_helicity(post, args):
-
     # Alias arguments
     dimension_name = args.dimension
     groups = args.groups
@@ -16,9 +14,7 @@ def plot_fluxes_helicity(post, args):
 
     variables = {
         "nonlinear": f"fluxes/{dimension_name}_fluxes/dHdt_nonlinear",
-        "energy_forcing": (
-            f"fluxes/{dimension_name}_fluxes/dWdt_forcing"
-        ),
+        "energy_forcing": (f"fluxes/{dimension_name}_fluxes/dWdt_forcing"),
         "forcing": f"fluxes/{dimension_name}_fluxes/dHdt_forcing",
         "hyperdissipation": (
             f"fluxes/{dimension_name}_fluxes/dHdt_hyperdissipation"
@@ -33,7 +29,6 @@ def plot_fluxes_helicity(post, args):
 
     # Iterate over output files
     for index, nc_path in enumerate(nc_paths):
-
         # Assign identifiers
         sim_label = pl.Path(nc_path).parent.name
         sim_color = plt.cm.rainbow(np.linspace(0, 1, len(nc_paths)))[index]
@@ -107,7 +102,7 @@ def plot_fluxes_helicity(post, args):
             forcing_flux = (
                 dHdt_forcing[:, -1, None] - dHdt_forcing[:, mask]
             ) / energy_injection_rate
-            
+
             hyperdissipation_flux = (
                 -dHdt_hyperdissipation[:, mask] / energy_injection_rate
             )
@@ -137,7 +132,6 @@ def plot_fluxes_helicity(post, args):
 
         # Plot nonlinear flux evolution over time
         if args.time:
-
             # Initialise individual plot
             fig_time, ax_time = plt.subplots(1, 1, layout="constrained")
             fig_name_time = (
@@ -237,7 +231,6 @@ def plot_fluxes_helicity(post, args):
 
 
 if __name__ == "__main__":
-
     # Setup parser
     parser = argparse.ArgumentParser(
         parents=[FlucsPostProcessing.parser()],

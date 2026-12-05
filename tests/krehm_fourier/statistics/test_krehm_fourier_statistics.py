@@ -24,7 +24,7 @@ EXCLUDE_FORCING = True
 def read_values(variable):
     """
     Read in double precision, preserving missing data as NaNs. This ensures that
-    discrepancies are due to the output data, rather than making comparisons in 
+    discrepancies are due to the output data, rather than making comparisons in
     single precision.
     """
     return np.asarray(np.ma.filled(variable[:], np.nan), dtype=np.float64)
@@ -39,8 +39,8 @@ def read_values(variable):
 @pytest.mark.slow
 def test_average_outputs(tmp_path):
     """
-    Test internal consistency in the new run, and compare to the reference 
-    statistics from the original single-precision run. 
+    Test internal consistency in the new run, and compare to the reference
+    statistics from the original single-precision run.
     """
     reference_dir = pl.Path(__file__).parent
 
@@ -128,7 +128,7 @@ def test_average_outputs(tmp_path):
         # Check budgets (including nonlinear terms)
         time_mask = (flux_time >= TRANSIENT_TIME) & (flux_time <= final_time)
         dt = read_values(fluxes["dt"])
-        fluxes = fluxes["fluxes/kperp_fluxes"] # re-alias for clarity
+        fluxes = fluxes["fluxes/kperp_fluxes"]  # re-alias for clarity
 
         # Iterate over the free energy and helicity budgets
         for diagnostic, invariant, rate in (
@@ -176,7 +176,7 @@ def test_average_outputs(tmp_path):
                 )
                 assert np.all(matches), f"Scalar and flux endpoint: {name}"
 
-            # Check that the free energy and helicity both have no nonlinear 
+            # Check that the free energy and helicity both have no nonlinear
             # transfer in their total budget (nonlinear invariants)
             if invariant in ("W", "H"):
                 nonlinear = read_values(fluxes[f"{rate}_nonlinear"])[:, -1]
@@ -204,7 +204,6 @@ def test_average_outputs(tmp_path):
     # Reference statistics checks
     # -------------------------------------------------------------------------
     for filename in ("output.1d.nc", "output.fluxes.nc"):
-
         # Get all variables
         variables = FlucsPostProcessing.get_netcdf_variables(
             reference_dir / filename, ignore=("time", "dt", "input_file")

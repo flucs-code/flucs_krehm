@@ -105,15 +105,19 @@ def test_restart_fields_and_diagnostics(tmp_path, precision, tolerances):
 
             # Finite differences of the invariants amplify roundoff by 1/dt.
             time_derivatives = (
-                "dWdt", "dWpdt", "dWmdt", "dHdt", "dHpdt", "dHmdt",
+                "dWdt",
+                "dWpdt",
+                "dWmdt",
+                "dHdt",
+                "dHpdt",
+                "dHmdt",
             )
             dt = np.min(expected_output["dt"][:])
             for path in variables:
                 variable = expected_output[path]
                 diagnostic_atol = atol
-                if (
-                    variable.name in time_derivatives
-                    or variable.name.endswith("_error")
+                if variable.name in time_derivatives or variable.name.endswith(
+                    "_error"
                 ):
                     diagnostic_atol /= dt
 

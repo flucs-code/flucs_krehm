@@ -3,23 +3,21 @@ import pathlib as pl
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 from flucs.postprocessing import FlucsPostProcessing
 from flucs.utilities.messages import flucsprint
 
 
 def plot_1d_elsasser(post, args):
-
     # Alias arguments
     dimension_name = args.dimension
     groups = args.groups
     fraction = args.fraction
 
     variables = {
-        "W" : f"free_energy_1d/{dimension_name}_spectra/W",
+        "W": f"free_energy_1d/{dimension_name}_spectra/W",
         "Wp": f"free_energy_1d/{dimension_name}_spectra/Wp",
         "Wm": f"free_energy_1d/{dimension_name}_spectra/Wm",
-        "H" : f"helicity_1d/{dimension_name}_spectra/H",
+        "H": f"helicity_1d/{dimension_name}_spectra/H",
         "Hp": f"helicity_1d/{dimension_name}_spectra/Hp",
         "Hm": f"helicity_1d/{dimension_name}_spectra/Hm",
     }
@@ -37,7 +35,6 @@ def plot_1d_elsasser(post, args):
 
     # Iterate over output files
     for index, nc_path in enumerate(nc_paths):
-
         # Assign identifiers
         sim_label = pl.Path(nc_path).parent.name
         sim_color = plt.cm.rainbow(np.linspace(0, 1, len(nc_paths)))[index]
@@ -45,8 +42,7 @@ def plot_1d_elsasser(post, args):
         # Check if variables are present
         nc_variables = post.get_netcdf_variables(nc_path)
         missing_variables = [
-            v for v in variables.values()
-            if v not in nc_variables
+            v for v in variables.values() if v not in nc_variables
         ]
 
         if missing_variables:
@@ -60,26 +56,40 @@ def plot_1d_elsasser(post, args):
 
         # Read data from netCDF file
         time = post.load_netcdf_variable(
-            nc_path, "time", groups=groups,
+            nc_path,
+            "time",
+            groups=groups,
         )[0]
         free_energy, _, dims_dicts = post.load_netcdf_variable(
-            nc_path, variables["W"], groups=groups,
+            nc_path,
+            variables["W"],
+            groups=groups,
         )
         helicity = post.load_netcdf_variable(
-            nc_path, variables["H"], groups=groups,
+            nc_path,
+            variables["H"],
+            groups=groups,
         )[0]
 
         Wp = post.load_netcdf_variable(
-            nc_path, variables["Wp"], groups=groups,
+            nc_path,
+            variables["Wp"],
+            groups=groups,
         )[0]
         Wm = post.load_netcdf_variable(
-            nc_path, variables["Wm"], groups=groups,
+            nc_path,
+            variables["Wm"],
+            groups=groups,
         )[0]
         Hp = post.load_netcdf_variable(
-            nc_path, variables["Hp"], groups=groups,
+            nc_path,
+            variables["Hp"],
+            groups=groups,
         )[0]
         Hm = post.load_netcdf_variable(
-            nc_path, variables["Hm"], groups=groups,
+            nc_path,
+            variables["Hm"],
+            groups=groups,
         )[0]
 
         # Validate dimension
@@ -104,9 +114,7 @@ def plot_1d_elsasser(post, args):
 
         assert np.allclose(
             helicity, (Hp - Hm), rtol=rtol, atol=atol, equal_nan=True
-        ), (
-            f"Elsasser helicity spectra do not sum correctly for {sim_label}."
-        )
+        ), f"Elsasser helicity spectra do not sum correctly for {sim_label}."
 
         # Mask for logarithmic axes
         mask = dimension >= 0.0
@@ -131,8 +139,8 @@ def plot_1d_elsasser(post, args):
         H_max = max(np.nanmax(np.abs(Hp_avg)), np.nanmax(np.abs(Hm_avg)))
 
         flucsprint(
-            rf"Wm/Wp = {np.sum(Wm_avg)/np.sum(Wp_avg):.3e}, "
-            rf"Hm/Hp = {np.sum(Hm_avg)/np.sum(Hp_avg):+.3e} ({sim_label})",
+            rf"Wm/Wp = {np.sum(Wm_avg) / np.sum(Wp_avg):.3e}, "
+            rf"Hm/Hp = {np.sum(Hm_avg) / np.sum(Hp_avg):+.3e} ({sim_label})",
             source=plot_1d_elsasser,
         )
 
@@ -212,12 +220,11 @@ def plot_1d_elsasser(post, args):
 
 
 if __name__ == "__main__":
-
     parser = argparse.ArgumentParser(
         parents=[FlucsPostProcessing.parser()],
         description=(
             "Plot 1D Elsasser spectra for the isothermal KREHM system."
-        )
+        ),
     )
 
     parser.add_argument(

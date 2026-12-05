@@ -3,13 +3,11 @@ import pathlib as pl
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 from flucs.postprocessing import FlucsPostProcessing
 from flucs.utilities.messages import flucsprint
 
 
 def plot_1d_free_energy(post, args):
-
     # Alias arguments
     dimension_name = args.dimension
     groups = args.groups
@@ -30,24 +28,27 @@ def plot_1d_free_energy(post, args):
     # Components of free energy
     components = {
         "W_uperp": f"free_energy_1d/{dimension_name}_spectra/W_uperp",
-        "W_dens" : f"free_energy_1d/{dimension_name}_spectra/W_dens",
+        "W_dens": f"free_energy_1d/{dimension_name}_spectra/W_dens",
         "W_bperp": f"free_energy_1d/{dimension_name}_spectra/W_bperp",
-        "W_upar" : f"free_energy_1d/{dimension_name}_spectra/W_upar",
+        "W_upar": f"free_energy_1d/{dimension_name}_spectra/W_upar",
     }
 
     # Iterate over output files
     for index, nc_path in enumerate(nc_paths):
-
         # Assign identifiers
         sim_label = pl.Path(nc_path).parent.name
         sim_color = plt.cm.rainbow(np.linspace(0, 1, len(nc_paths)))[index]
 
         # Read data from netCDF file
         time = post.load_netcdf_variable(
-            nc_path, "time", groups=groups,
+            nc_path,
+            "time",
+            groups=groups,
         )[0]
         free_energy, _, dims_dicts = post.load_netcdf_variable(
-            nc_path, variable, groups=groups,
+            nc_path,
+            variable,
+            groups=groups,
         )
 
         # Validate dimension
@@ -76,8 +77,8 @@ def plot_1d_free_energy(post, args):
         flucsprint(
             rf"avg(W) = {np.sum(free_energy_avg):+.3e} "
             rf"± {np.sum(free_energy_std):.3e}, "
-            rf"max(W_k) = {free_energy_max:.3e} ({sim_label})", 
-            source=plot_1d_free_energy
+            rf"max(W_k) = {free_energy_max:.3e} ({sim_label})",
+            source=plot_1d_free_energy,
         )
 
         # Plot data
@@ -92,20 +93,18 @@ def plot_1d_free_energy(post, args):
 
         # Plot contributions if required
         if args.contributions:
-
             # Check if variables are present
             nc_variables = post.get_netcdf_variables(nc_path)
             missing_variables = [
-                v for v in components.values() 
-                if v not in nc_variables
+                v for v in components.values() if v not in nc_variables
             ]
 
             if missing_variables:
                 flucsprint(
-                    f"{sim_label}: free-energy contributions were requested but "
-                    "are not available. Please check output files.",
+                    f"{sim_label}: free-energy contributions were requested "
+                    "but are not available. Please check output files.",
                     source=plot_1d_free_energy,
-                    message_type="warning"
+                    message_type="warning",
                 )
                 continue
 
@@ -117,7 +116,6 @@ def plot_1d_free_energy(post, args):
 
             # Iterate over components
             for c, variable_c in components.items():
- 
                 # Extract and process data
                 data_c = post.load_netcdf_variable(
                     nc_path,
@@ -171,7 +169,7 @@ def plot_1d_free_energy(post, args):
                 name=fig_c_name,
                 suffix="png",
                 save_kwargs={"dpi": 300},
-            ) 
+            )
 
     # Setting plot options
     ax_w.set_xlabel(dimension_name)
@@ -201,13 +199,12 @@ def plot_1d_free_energy(post, args):
 
 
 if __name__ == "__main__":
-
     # Setup parser
     parser = argparse.ArgumentParser(
         parents=[FlucsPostProcessing.parser()],
         description=(
             "Plot the 1D free-energy spectrum for the isothermal KREHM system."
-        )
+        ),
     )
 
     parser.add_argument(

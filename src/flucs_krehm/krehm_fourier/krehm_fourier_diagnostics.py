@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
-
 from collections.abc import Callable
+from typing import TYPE_CHECKING, ClassVar
 
 from flucs import cupy as cp
 from flucs.diagnostic import FlucsDiagnostic, FlucsDiagnosticVariable
@@ -26,43 +25,44 @@ class FreeEnergyDiag(FlucsDiagnostic):
         "save_elsasser": False,
     }
 
-    get_W: Callable[..., cp.ndarray]
-    get_dWdt_forcing: Callable[..., cp.ndarray]
-    get_dWdt_hyperdissipation_component: Callable[..., cp.ndarray]
+    get_W: Callable[..., cp.ndarray]  # noqa: N815
+    get_dWdt_forcing: Callable[..., cp.ndarray]  # noqa: N815
+    get_dWdt_hyperdissipation_component: Callable[..., cp.ndarray]  # noqa: N815
 
-    get_W_uperp: Callable[..., cp.ndarray]
-    get_W_dens: Callable[..., cp.ndarray]
-    get_W_bperp: Callable[..., cp.ndarray]
-    get_W_upar: Callable[..., cp.ndarray]
+    get_W_uperp: Callable[..., cp.ndarray]  # noqa: N815
+    get_W_dens: Callable[..., cp.ndarray]  # noqa: N815
+    get_W_bperp: Callable[..., cp.ndarray]  # noqa: N815
+    get_W_upar: Callable[..., cp.ndarray]  # noqa: N815
 
-    get_Wp: Callable[..., cp.ndarray]
-    get_dWpdt_forcing: Callable[..., cp.ndarray]
-    get_dWpdt_hyperdissipation_component: Callable[..., cp.ndarray]
+    get_Wp: Callable[..., cp.ndarray]  # noqa: N815
+    get_dWpdt_forcing: Callable[..., cp.ndarray]  # noqa: N815
+    get_dWpdt_hyperdissipation_component: Callable[..., cp.ndarray]  # noqa: N815
 
-    get_Wm: Callable[..., cp.ndarray]
-    get_dWmdt_forcing: Callable[..., cp.ndarray]
-    get_dWmdt_hyperdissipation_component: Callable[..., cp.ndarray]
+    get_Wm: Callable[..., cp.ndarray]  # noqa: N815
+    get_dWmdt_forcing: Callable[..., cp.ndarray]  # noqa: N815
+    get_dWmdt_hyperdissipation_component: Callable[..., cp.ndarray]  # noqa: N815
 
     def init_vars(self) -> None:
         reductions = FourierReductions(self.system)
 
         # Add variables for free energy and its time derivative
         for name in ["W", "dWdt_forcing", "dWdt", "dWdt_error"]:
-            self.add_var(FlucsDiagnosticVariable(
-                name=name,
-                shape=(),
-                dimensions={},
-                is_complex=False
-            ))
+            self.add_var(
+                FlucsDiagnosticVariable(
+                    name=name, shape=(), dimensions={}, is_complex=False
+                )
+            )
 
         # Add variables for hyperdissipation components
         for component in self.system.hyperdissipation_components:
-            self.add_var(FlucsDiagnosticVariable(
-                name=f"dWdt_hyperdissipation_{component}",
-                shape=(),
-                dimensions={},
-                is_complex=False
-            ))
+            self.add_var(
+                FlucsDiagnosticVariable(
+                    name=f"dWdt_hyperdissipation_{component}",
+                    shape=(),
+                    dimensions={},
+                    is_complex=False,
+                )
+            )
 
         # Register reductions
         self.get_W = reductions.get_reduction(
@@ -74,7 +74,9 @@ class FreeEnergyDiag(FlucsDiagnostic):
         self.get_dWdt_forcing = reductions.get_reduction(
             reduction_output="scalar",
             functor="FreeEnergyForcing_Functor",
-            input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+            input_args=(
+                "const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long"
+            ),
             complex_output=False,
         )
         self.get_dWdt_hyperdissipation_component = reductions.get_reduction(
@@ -88,45 +90,46 @@ class FreeEnergyDiag(FlucsDiagnostic):
         if self.save_contributions:
             # Add variables
             for name in ["W_uperp", "W_dens", "W_bperp", "W_upar"]:
-                self.add_var(FlucsDiagnosticVariable(
-                    name=name,
-                    shape=(),
-                    dimensions={},
-                    is_complex=False,
-                ))
+                self.add_var(
+                    FlucsDiagnosticVariable(
+                        name=name,
+                        shape=(),
+                        dimensions={},
+                        is_complex=False,
+                    )
+                )
 
             # Register reductions
             self.get_W_uperp = reductions.get_reduction(
                 reduction_output="scalar",
                 functor="FreeEnergyUperp_Functor",
                 input_args="FLUCS_COMPLEX*",
-                complex_output=False
+                complex_output=False,
             )
 
             self.get_W_dens = reductions.get_reduction(
                 reduction_output="scalar",
                 functor="FreeEnergyDens_Functor",
                 input_args="FLUCS_COMPLEX*",
-                complex_output=False
+                complex_output=False,
             )
 
             self.get_W_bperp = reductions.get_reduction(
                 reduction_output="scalar",
                 functor="FreeEnergyBperp_Functor",
                 input_args="FLUCS_COMPLEX*",
-                complex_output=False
+                complex_output=False,
             )
 
             self.get_W_upar = reductions.get_reduction(
                 reduction_output="scalar",
                 functor="FreeEnergyUpar_Functor",
                 input_args="FLUCS_COMPLEX*",
-                complex_output=False
+                complex_output=False,
             )
 
         # Add elsasser diagnostics
         if self.save_elsasser:
-
             for name in [
                 "Wp",
                 "dWpdt",
@@ -135,26 +138,29 @@ class FreeEnergyDiag(FlucsDiagnostic):
                 "dWmdt",
                 "dWmdt_forcing",
             ]:
-                self.add_var(FlucsDiagnosticVariable(
-                    name=name,
-                    shape=(),
-                    dimensions={},
-                    is_complex=False
-                ))
+                self.add_var(
+                    FlucsDiagnosticVariable(
+                        name=name, shape=(), dimensions={}, is_complex=False
+                    )
+                )
 
             for component in self.system.hyperdissipation_components:
-                self.add_var(FlucsDiagnosticVariable(
-                    name=f"dWpdt_hyperdissipation_{component}",
-                    shape=(),
-                    dimensions={},
-                    is_complex=False
-                ))
-                self.add_var(FlucsDiagnosticVariable(
-                    name=f"dWmdt_hyperdissipation_{component}",
-                    shape=(),
-                    dimensions={},
-                    is_complex=False
-                ))
+                self.add_var(
+                    FlucsDiagnosticVariable(
+                        name=f"dWpdt_hyperdissipation_{component}",
+                        shape=(),
+                        dimensions={},
+                        is_complex=False,
+                    )
+                )
+                self.add_var(
+                    FlucsDiagnosticVariable(
+                        name=f"dWmdt_hyperdissipation_{component}",
+                        shape=(),
+                        dimensions={},
+                        is_complex=False,
+                    )
+                )
 
             # Register reductions
             self.get_Wp = reductions.get_reduction(
@@ -166,14 +172,19 @@ class FreeEnergyDiag(FlucsDiagnostic):
             self.get_dWpdt_forcing = reductions.get_reduction(
                 reduction_output="scalar",
                 functor="FreeEnergyThetapForcing_Functor",
-                input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                input_args=(
+                    "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                    "FLUCS_FLOAT,double,long long"
+                ),
                 complex_output=False,
             )
-            self.get_dWpdt_hyperdissipation_component = reductions.get_reduction(
-                reduction_output="scalar",
-                functor="FreeEnergyThetapHyperdissipationComponent_Functor",
-                input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,int",
-                complex_output=False,
+            self.get_dWpdt_hyperdissipation_component = (
+                reductions.get_reduction(
+                    reduction_output="scalar",
+                    functor="FreeEnergyThetapHyperdissipationComponent_Functor",
+                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,int",
+                    complex_output=False,
+                )
             )
             self.get_Wm = reductions.get_reduction(
                 reduction_output="scalar",
@@ -184,14 +195,19 @@ class FreeEnergyDiag(FlucsDiagnostic):
             self.get_dWmdt_forcing = reductions.get_reduction(
                 reduction_output="scalar",
                 functor="FreeEnergyThetamForcing_Functor",
-                input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                input_args=(
+                    "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                    "FLUCS_FLOAT,double,long long"
+                ),
                 complex_output=False,
             )
-            self.get_dWmdt_hyperdissipation_component = reductions.get_reduction(
-                reduction_output="scalar",
-                functor="FreeEnergyThetamHyperdissipationComponent_Functor",
-                input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,int",
-                complex_output=False,
+            self.get_dWmdt_hyperdissipation_component = (
+                reductions.get_reduction(
+                    reduction_output="scalar",
+                    functor="FreeEnergyThetamHyperdissipationComponent_Functor",
+                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,int",
+                    complex_output=False,
+                )
             )
 
     def ready(self) -> None:
@@ -212,9 +228,13 @@ class FreeEnergyDiag(FlucsDiagnostic):
         self.save_data("W", W)
 
         # dWdt_forcing
-        dWdt_forcing = self.get_dWdt_forcing(
-            fields, current_dt, current_time, current_step
-        ).get().item()
+        dWdt_forcing = (
+            self.get_dWdt_forcing(
+                fields, current_dt, current_time, current_step
+            )
+            .get()
+            .item()
+        )
         self.save_data("dWdt_forcing", dWdt_forcing)
 
         # dWdt
@@ -224,14 +244,16 @@ class FreeEnergyDiag(FlucsDiagnostic):
 
         # dWdt_hyperdissipation
         dWdt_hyperdissipation_total = 0.0
-        for index, component in enumerate(self.system.hyperdissipation_components):
+        for index, component in enumerate(
+            self.system.hyperdissipation_components
+        ):
             result = self.get_dWdt_hyperdissipation_component(
                 fields, adaptive_rate, index
             )
             dWdt_hyperdissipation_component = -result.get().item()
             self.save_data(
                 f"dWdt_hyperdissipation_{component}",
-                dWdt_hyperdissipation_component
+                dWdt_hyperdissipation_component,
             )
             dWdt_hyperdissipation_total += dWdt_hyperdissipation_component
 
@@ -243,7 +265,6 @@ class FreeEnergyDiag(FlucsDiagnostic):
 
         # Saving contributions if required
         if self.save_contributions:
-            
             # (delta u_perp)**2
             self.save_data("W_uperp", self.get_W_uperp(fields).get().item())
 
@@ -258,15 +279,18 @@ class FreeEnergyDiag(FlucsDiagnostic):
 
         # Saving elsasser fields if required
         if self.save_elsasser:
-
             # Wp
             Wp = self.get_Wp(fields).get().item()
             self.save_data("Wp", Wp)
 
             # dWpdt_forcing
-            dWpdt_forcing = self.get_dWpdt_forcing(
-                fields, current_dt, current_time, current_step
-            ).get().item()
+            dWpdt_forcing = (
+                self.get_dWpdt_forcing(
+                    fields, current_dt, current_time, current_step
+                )
+                .get()
+                .item()
+            )
             self.save_data("dWpdt_forcing", dWpdt_forcing)
 
             # dWpdt
@@ -275,7 +299,9 @@ class FreeEnergyDiag(FlucsDiagnostic):
             self.save_data("dWpdt", dWpdt)
 
             # dWpdt_hyperdissipation
-            for index, component in enumerate(self.system.hyperdissipation_components):
+            for index, component in enumerate(
+                self.system.hyperdissipation_components
+            ):
                 result = self.get_dWpdt_hyperdissipation_component(
                     fields, adaptive_rate, index
                 )
@@ -289,9 +315,13 @@ class FreeEnergyDiag(FlucsDiagnostic):
             self.save_data("Wm", Wm)
 
             # dWmdt_forcing
-            dWmdt_forcing = self.get_dWmdt_forcing(
-                fields, current_dt, current_time, current_step
-            ).get().item()
+            dWmdt_forcing = (
+                self.get_dWmdt_forcing(
+                    fields, current_dt, current_time, current_step
+                )
+                .get()
+                .item()
+            )
             self.save_data("dWmdt_forcing", dWmdt_forcing)
 
             # dWmdt
@@ -300,7 +330,9 @@ class FreeEnergyDiag(FlucsDiagnostic):
             self.save_data("dWmdt", dWmdt)
 
             # dWmdt_hyperdissipation
-            for index, component in enumerate(self.system.hyperdissipation_components):
+            for index, component in enumerate(
+                self.system.hyperdissipation_components
+            ):
                 result = self.get_dWmdt_hyperdissipation_component(
                     fields, adaptive_rate, index
                 )
@@ -323,58 +355,56 @@ class HelicityDiag(FlucsDiagnostic):
         "save_elsasser": False,
     }
 
-    get_H: Callable[..., cp.ndarray]
-    get_dHdt_forcing: Callable[..., cp.ndarray]
-    get_dHdt_hyperdissipation_component: Callable[..., cp.ndarray]
+    get_H: Callable[..., cp.ndarray]  # noqa: N815
+    get_dHdt_forcing: Callable[..., cp.ndarray]  # noqa: N815
+    get_dHdt_hyperdissipation_component: Callable[..., cp.ndarray]  # noqa: N815
 
-    get_H_apar: Callable[..., cp.ndarray]
-    get_H_upar: Callable[..., cp.ndarray]
+    get_H_apar: Callable[..., cp.ndarray]  # noqa: N815
+    get_H_upar: Callable[..., cp.ndarray]  # noqa: N815
 
-    get_Hp: Callable[..., cp.ndarray]
-    get_dHpdt_forcing: Callable[..., cp.ndarray]
-    get_dHpdt_hyperdissipation_component: Callable[..., cp.ndarray]
+    get_Hp: Callable[..., cp.ndarray]  # noqa: N815
+    get_dHpdt_forcing: Callable[..., cp.ndarray]  # noqa: N815
+    get_dHpdt_hyperdissipation_component: Callable[..., cp.ndarray]  # noqa: N815
 
-    get_Hm: Callable[..., cp.ndarray]
-    get_dHmdt_forcing: Callable[..., cp.ndarray]
-    get_dHmdt_hyperdissipation_component: Callable[..., cp.ndarray]
+    get_Hm: Callable[..., cp.ndarray]  # noqa: N815
+    get_dHmdt_forcing: Callable[..., cp.ndarray]  # noqa: N815
+    get_dHmdt_hyperdissipation_component: Callable[..., cp.ndarray]  # noqa: N815
 
     def init_vars(self) -> None:
         reductions = FourierReductions(self.system)
 
         # Add variables for helicity and its time derivative
-        self.add_var(FlucsDiagnosticVariable(
-            name="H",
-            shape=(),
-            dimensions={},
-            is_complex=False
-        ))
-        self.add_var(FlucsDiagnosticVariable(
-            name="dHdt",
-            shape=(),
-            dimensions={},
-            is_complex=False
-        ))
-        self.add_var(FlucsDiagnosticVariable(
-            name="dHdt_forcing",
-            shape=(),
-            dimensions={},
-            is_complex=False
-        ))
-        self.add_var(FlucsDiagnosticVariable(
-            name="dHdt_error",
-            shape=(),
-            dimensions={},
-            is_complex=False
-        ))
+        self.add_var(
+            FlucsDiagnosticVariable(
+                name="H", shape=(), dimensions={}, is_complex=False
+            )
+        )
+        self.add_var(
+            FlucsDiagnosticVariable(
+                name="dHdt", shape=(), dimensions={}, is_complex=False
+            )
+        )
+        self.add_var(
+            FlucsDiagnosticVariable(
+                name="dHdt_forcing", shape=(), dimensions={}, is_complex=False
+            )
+        )
+        self.add_var(
+            FlucsDiagnosticVariable(
+                name="dHdt_error", shape=(), dimensions={}, is_complex=False
+            )
+        )
 
         # Add variables for hyperdissipation components
         for component in self.system.hyperdissipation_components:
-            self.add_var(FlucsDiagnosticVariable(
-                name=f"dHdt_hyperdissipation_{component}",
-                shape=(),
-                dimensions={},
-                is_complex=False
-            ))
+            self.add_var(
+                FlucsDiagnosticVariable(
+                    name=f"dHdt_hyperdissipation_{component}",
+                    shape=(),
+                    dimensions={},
+                    is_complex=False,
+                )
+            )
 
         # Register reductions
         self.get_H = reductions.get_reduction(
@@ -386,7 +416,9 @@ class HelicityDiag(FlucsDiagnostic):
         self.get_dHdt_forcing = reductions.get_reduction(
             reduction_output="scalar",
             functor="HelicityForcing_Functor",
-            input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+            input_args=(
+                "const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long"
+            ),
             complex_output=False,
         )
         self.get_dHdt_hyperdissipation_component = reductions.get_reduction(
@@ -400,80 +432,86 @@ class HelicityDiag(FlucsDiagnostic):
         if self.save_contributions:
             # Add variables
             for name in ["H_apar", "H_upar"]:
-                self.add_var(FlucsDiagnosticVariable(
-                    name=name,
-                    shape=(),
-                    dimensions={},
-                    is_complex=False,
-                ))
+                self.add_var(
+                    FlucsDiagnosticVariable(
+                        name=name,
+                        shape=(),
+                        dimensions={},
+                        is_complex=False,
+                    )
+                )
 
             # Register reductions
             self.get_H_apar = reductions.get_reduction(
                 reduction_output="scalar",
                 functor="HelicityApar_Functor",
                 input_args="FLUCS_COMPLEX*",
-                complex_output=False
+                complex_output=False,
             )
 
             self.get_H_upar = reductions.get_reduction(
                 reduction_output="scalar",
                 functor="HelicityUpar_Functor",
                 input_args="FLUCS_COMPLEX*",
-                complex_output=False
+                complex_output=False,
             )
 
         # Add elsasser diagnostics
         if self.save_elsasser:
-            self.add_var(FlucsDiagnosticVariable(
-                name="Hp",
-                shape=(),
-                dimensions={},
-                is_complex=False
-            ))
-            self.add_var(FlucsDiagnosticVariable(
-                name="Hm",
-                shape=(),
-                dimensions={},
-                is_complex=False
-            ))
-            self.add_var(FlucsDiagnosticVariable(
-                name="dHpdt",
-                shape=(),
-                dimensions={},
-                is_complex=False
-            ))
-            self.add_var(FlucsDiagnosticVariable(
-                name="dHpdt_forcing",
-                shape=(),
-                dimensions={},
-                is_complex=False
-            ))
-            self.add_var(FlucsDiagnosticVariable(
-                name="dHmdt",
-                shape=(),
-                dimensions={},
-                is_complex=False
-            ))
-            self.add_var(FlucsDiagnosticVariable(
-                name="dHmdt_forcing",
-                shape=(),
-                dimensions={},
-                is_complex=False
-            ))
+            self.add_var(
+                FlucsDiagnosticVariable(
+                    name="Hp", shape=(), dimensions={}, is_complex=False
+                )
+            )
+            self.add_var(
+                FlucsDiagnosticVariable(
+                    name="Hm", shape=(), dimensions={}, is_complex=False
+                )
+            )
+            self.add_var(
+                FlucsDiagnosticVariable(
+                    name="dHpdt", shape=(), dimensions={}, is_complex=False
+                )
+            )
+            self.add_var(
+                FlucsDiagnosticVariable(
+                    name="dHpdt_forcing",
+                    shape=(),
+                    dimensions={},
+                    is_complex=False,
+                )
+            )
+            self.add_var(
+                FlucsDiagnosticVariable(
+                    name="dHmdt", shape=(), dimensions={}, is_complex=False
+                )
+            )
+            self.add_var(
+                FlucsDiagnosticVariable(
+                    name="dHmdt_forcing",
+                    shape=(),
+                    dimensions={},
+                    is_complex=False,
+                )
+            )
 
             for component in self.system.hyperdissipation_components:
-                self.add_var(FlucsDiagnosticVariable(
-                    name=f"dHpdt_hyperdissipation_{component}",
-                    shape=(),
-                    dimensions={},
-                    is_complex=False
-                ))
-                self.add_var(FlucsDiagnosticVariable(
-                    name=f"dHmdt_hyperdissipation_{component}",
-                    shape=(),
-                    dimensions={},
-                    is_complex=False
-                ))
+                self.add_var(
+                    FlucsDiagnosticVariable(
+                        name=f"dHpdt_hyperdissipation_{component}",
+                        shape=(),
+                        dimensions={},
+                        is_complex=False,
+                    )
+                )
+                self.add_var(
+                    FlucsDiagnosticVariable(
+                        name=f"dHmdt_hyperdissipation_{component}",
+                        shape=(),
+                        dimensions={},
+                        is_complex=False,
+                    )
+                )
 
             # Register reductions
             self.get_Hp = reductions.get_reduction(
@@ -485,14 +523,19 @@ class HelicityDiag(FlucsDiagnostic):
             self.get_dHpdt_forcing = reductions.get_reduction(
                 reduction_output="scalar",
                 functor="HelicityThetapForcing_Functor",
-                input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                input_args=(
+                    "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                    "FLUCS_FLOAT,double,long long"
+                ),
                 complex_output=False,
             )
-            self.get_dHpdt_hyperdissipation_component = reductions.get_reduction(
-                reduction_output="scalar",
-                functor="HelicityThetapHyperdissipationComponent_Functor",
-                input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,int",
-                complex_output=False,
+            self.get_dHpdt_hyperdissipation_component = (
+                reductions.get_reduction(
+                    reduction_output="scalar",
+                    functor="HelicityThetapHyperdissipationComponent_Functor",
+                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,int",
+                    complex_output=False,
+                )
             )
             self.get_Hm = reductions.get_reduction(
                 reduction_output="scalar",
@@ -503,14 +546,19 @@ class HelicityDiag(FlucsDiagnostic):
             self.get_dHmdt_forcing = reductions.get_reduction(
                 reduction_output="scalar",
                 functor="HelicityThetamForcing_Functor",
-                input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                input_args=(
+                    "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                    "FLUCS_FLOAT,double,long long"
+                ),
                 complex_output=False,
             )
-            self.get_dHmdt_hyperdissipation_component = reductions.get_reduction(
-                reduction_output="scalar",
-                functor="HelicityThetamHyperdissipationComponent_Functor",
-                input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,int",
-                complex_output=False,
+            self.get_dHmdt_hyperdissipation_component = (
+                reductions.get_reduction(
+                    reduction_output="scalar",
+                    functor="HelicityThetamHyperdissipationComponent_Functor",
+                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,int",
+                    complex_output=False,
+                )
             )
 
     def ready(self) -> None:
@@ -531,9 +579,13 @@ class HelicityDiag(FlucsDiagnostic):
         self.save_data("H", H)
 
         # dHdt_forcing
-        dHdt_forcing = self.get_dHdt_forcing(
-            fields, current_dt, current_time, current_step
-        ).get().item()
+        dHdt_forcing = (
+            self.get_dHdt_forcing(
+                fields, current_dt, current_time, current_step
+            )
+            .get()
+            .item()
+        )
         self.save_data("dHdt_forcing", dHdt_forcing)
 
         # dHdt
@@ -543,14 +595,16 @@ class HelicityDiag(FlucsDiagnostic):
 
         # dHdt_hyperdissipation
         dHdt_hyperdissipation_total = 0.0
-        for index, component in enumerate(self.system.hyperdissipation_components):
+        for index, component in enumerate(
+            self.system.hyperdissipation_components
+        ):
             result = self.get_dHdt_hyperdissipation_component(
                 fields, adaptive_rate, index
             )
             dHdt_hyperdissipation_component = -result.get().item()
             self.save_data(
                 f"dHdt_hyperdissipation_{component}",
-                dHdt_hyperdissipation_component
+                dHdt_hyperdissipation_component,
             )
             dHdt_hyperdissipation_total += dHdt_hyperdissipation_component
 
@@ -562,7 +616,6 @@ class HelicityDiag(FlucsDiagnostic):
 
         # Saving contributions if required
         if self.save_contributions:
-            
             # (delta n_e) * apar
             self.save_data("H_apar", self.get_H_apar(fields).get().item())
 
@@ -571,15 +624,18 @@ class HelicityDiag(FlucsDiagnostic):
 
         # Saving elsasser fields if required
         if self.save_elsasser:
-
             # Hp
             Hp = self.get_Hp(fields).get().item()
             self.save_data("Hp", Hp)
 
             # dHpdt_forcing
-            dHpdt_forcing = self.get_dHpdt_forcing(
-                fields, current_dt, current_time, current_step
-            ).get().item()
+            dHpdt_forcing = (
+                self.get_dHpdt_forcing(
+                    fields, current_dt, current_time, current_step
+                )
+                .get()
+                .item()
+            )
             self.save_data("dHpdt_forcing", dHpdt_forcing)
 
             # dHpdt
@@ -588,7 +644,9 @@ class HelicityDiag(FlucsDiagnostic):
             self.save_data("dHpdt", dHpdt)
 
             # dHpdt_hyperdissipation
-            for index, component in enumerate(self.system.hyperdissipation_components):
+            for index, component in enumerate(
+                self.system.hyperdissipation_components
+            ):
                 result = self.get_dHpdt_hyperdissipation_component(
                     fields, adaptive_rate, index
                 )
@@ -602,9 +660,13 @@ class HelicityDiag(FlucsDiagnostic):
             self.save_data("Hm", Hm)
 
             # dHmdt_forcing
-            dHmdt_forcing = self.get_dHmdt_forcing(
-                fields, current_dt, current_time, current_step
-            ).get().item()
+            dHmdt_forcing = (
+                self.get_dHmdt_forcing(
+                    fields, current_dt, current_time, current_step
+                )
+                .get()
+                .item()
+            )
             self.save_data("dHmdt_forcing", dHmdt_forcing)
 
             # dHmdt
@@ -613,7 +675,9 @@ class HelicityDiag(FlucsDiagnostic):
             self.save_data("dHmdt", dHmdt)
 
             # dHmdt_hyperdissipation
-            for index, component in enumerate(self.system.hyperdissipation_components):
+            for index, component in enumerate(
+                self.system.hyperdissipation_components
+            ):
                 result = self.get_dHmdt_hyperdissipation_component(
                     fields, adaptive_rate, index
                 )
@@ -636,21 +700,21 @@ class FreeEnergyDiag1D(FlucsDiagnostic):
         "save_elsasser": False,
     }
 
-    get_W: dict[str, Callable[..., cp.ndarray]]
-    get_dWdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dWdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
+    get_W: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
-    get_W_uperp: dict[str, Callable[..., cp.ndarray]]
-    get_W_dens: dict[str, Callable[..., cp.ndarray]]
-    get_W_bperp: dict[str, Callable[..., cp.ndarray]]
-    get_W_upar: dict[str, Callable[..., cp.ndarray]]
+    get_W_uperp: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_W_dens: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_W_bperp: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_W_upar: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
-    get_Wp: dict[str, Callable[..., cp.ndarray]]
-    get_dWpdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dWpdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
-    get_Wm: dict[str, Callable[..., cp.ndarray]]
-    get_dWmdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dWmdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
+    get_Wp: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWpdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWpdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_Wm: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWmdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWmdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
     def init_vars(self) -> None:
         reductions = FourierReductions(self.system)
@@ -691,12 +755,14 @@ class FreeEnergyDiag1D(FlucsDiagnostic):
             shape = tuple(dimensions)
 
             for name in ["W", "dWdt_forcing", "dWdt_hyperdissipation"]:
-                self.add_var(FlucsDiagnosticVariable(
-                    name=f"{spectrum}_spectra/{name}",
-                    shape=shape,
-                    dimensions=dimensions,
-                    is_complex=False,
-                ))
+                self.add_var(
+                    FlucsDiagnosticVariable(
+                        name=f"{spectrum}_spectra/{name}",
+                        shape=shape,
+                        dimensions=dimensions,
+                        is_complex=False,
+                    )
+                )
 
             self.get_W[spectrum] = reductions.get_reduction(
                 reduction_output=spectrum,
@@ -707,7 +773,10 @@ class FreeEnergyDiag1D(FlucsDiagnostic):
             self.get_dWdt_forcing[spectrum] = reductions.get_reduction(
                 reduction_output=spectrum,
                 functor="FreeEnergyForcing_Functor",
-                input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                input_args=(
+                    "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                    "FLUCS_FLOAT,double,long long"
+                ),
                 complex_output=False,
             )
             self.get_dWdt_hyperdissipation[spectrum] = reductions.get_reduction(
@@ -720,36 +789,38 @@ class FreeEnergyDiag1D(FlucsDiagnostic):
             # Save contributions if required
             if self.save_contributions:
                 for name in ["W_uperp", "W_dens", "W_bperp", "W_upar"]:
-                    self.add_var(FlucsDiagnosticVariable(
-                        name=f"{spectrum}_spectra/{name}",
-                        shape=shape,
-                        dimensions=dimensions,
-                        is_complex=False,
-                    ))
+                    self.add_var(
+                        FlucsDiagnosticVariable(
+                            name=f"{spectrum}_spectra/{name}",
+                            shape=shape,
+                            dimensions=dimensions,
+                            is_complex=False,
+                        )
+                    )
 
                 self.get_W_uperp[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
                     functor="FreeEnergyUperp_Functor",
                     input_args="FLUCS_COMPLEX*",
-                    complex_output=False
+                    complex_output=False,
                 )
                 self.get_W_dens[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
                     functor="FreeEnergyDens_Functor",
                     input_args="FLUCS_COMPLEX*",
-                    complex_output=False
+                    complex_output=False,
                 )
                 self.get_W_bperp[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
                     functor="FreeEnergyBperp_Functor",
                     input_args="FLUCS_COMPLEX*",
-                    complex_output=False
+                    complex_output=False,
                 )
                 self.get_W_upar[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
                     functor="FreeEnergyUpar_Functor",
                     input_args="FLUCS_COMPLEX*",
-                    complex_output=False
+                    complex_output=False,
                 )
 
             # Save Elsasser contributions if required
@@ -762,48 +833,60 @@ class FreeEnergyDiag1D(FlucsDiagnostic):
                     "dWmdt_forcing",
                     "dWmdt_hyperdissipation",
                 ]:
-                    self.add_var(FlucsDiagnosticVariable(
-                        name=f"{spectrum}_spectra/{name}",
-                        shape=shape,
-                        dimensions=dimensions,
-                        is_complex=False,
-                    ))
+                    self.add_var(
+                        FlucsDiagnosticVariable(
+                            name=f"{spectrum}_spectra/{name}",
+                            shape=shape,
+                            dimensions=dimensions,
+                            is_complex=False,
+                        )
+                    )
 
                 self.get_Wp[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
                     functor="FreeEnergyThetap_Functor",
                     input_args="FLUCS_COMPLEX*",
-                    complex_output=False
+                    complex_output=False,
                 )
                 self.get_dWpdt_forcing[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
                     functor="FreeEnergyThetapForcing_Functor",
-                    input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                    input_args=(
+                        "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                        "FLUCS_FLOAT,double,long long"
+                    ),
                     complex_output=False,
                 )
-                self.get_dWpdt_hyperdissipation[spectrum] = reductions.get_reduction(
-                    reduction_output=spectrum,
-                    functor="FreeEnergyThetapHyperdissipation_Functor",
-                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
-                    complex_output=False,
+                self.get_dWpdt_hyperdissipation[spectrum] = (
+                    reductions.get_reduction(
+                        reduction_output=spectrum,
+                        functor="FreeEnergyThetapHyperdissipation_Functor",
+                        input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
+                        complex_output=False,
+                    )
                 )
                 self.get_Wm[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
                     functor="FreeEnergyThetam_Functor",
                     input_args="FLUCS_COMPLEX*",
-                    complex_output=False
+                    complex_output=False,
                 )
                 self.get_dWmdt_forcing[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
                     functor="FreeEnergyThetamForcing_Functor",
-                    input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                    input_args=(
+                        "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                        "FLUCS_FLOAT,double,long long"
+                    ),
                     complex_output=False,
                 )
-                self.get_dWmdt_hyperdissipation[spectrum] = reductions.get_reduction(
-                    reduction_output=spectrum,
-                    functor="FreeEnergyThetamHyperdissipation_Functor",
-                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
-                    complex_output=False,
+                self.get_dWmdt_hyperdissipation[spectrum] = (
+                    reductions.get_reduction(
+                        reduction_output=spectrum,
+                        functor="FreeEnergyThetamHyperdissipation_Functor",
+                        input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
+                        complex_output=False,
+                    )
                 )
 
     def ready(self) -> None:
@@ -818,7 +901,6 @@ class FreeEnergyDiag1D(FlucsDiagnostic):
 
         # Iterate over spectra to save
         for spectrum in self.get_W:
-
             # Save raw spectra
             self.save_data(
                 f"{spectrum}_spectra/W", self.get_W[spectrum](fields).get()
@@ -843,28 +925,27 @@ class FreeEnergyDiag1D(FlucsDiagnostic):
 
             if self.save_contributions:
                 self.save_data(
-                    f"{spectrum}_spectra/W_uperp", 
-                    self.get_W_uperp[spectrum](fields).get()
+                    f"{spectrum}_spectra/W_uperp",
+                    self.get_W_uperp[spectrum](fields).get(),
                 )
                 self.save_data(
-                    f"{spectrum}_spectra/W_dens", 
-                    self.get_W_dens[spectrum](fields).get()
+                    f"{spectrum}_spectra/W_dens",
+                    self.get_W_dens[spectrum](fields).get(),
                 )
                 self.save_data(
-                    f"{spectrum}_spectra/W_bperp", 
-                    self.get_W_bperp[spectrum](fields).get()
+                    f"{spectrum}_spectra/W_bperp",
+                    self.get_W_bperp[spectrum](fields).get(),
                 )
                 self.save_data(
-                    f"{spectrum}_spectra/W_upar", 
-                    self.get_W_upar[spectrum](fields).get()
+                    f"{spectrum}_spectra/W_upar",
+                    self.get_W_upar[spectrum](fields).get(),
                 )
 
             if self.save_elsasser:
-
                 # Wp
                 self.save_data(
-                    f"{spectrum}_spectra/Wp", 
-                    self.get_Wp[spectrum](fields).get()
+                    f"{spectrum}_spectra/Wp",
+                    self.get_Wp[spectrum](fields).get(),
                 )
 
                 # dWpdt_forcing
@@ -886,8 +967,8 @@ class FreeEnergyDiag1D(FlucsDiagnostic):
 
                 # Wm
                 self.save_data(
-                    f"{spectrum}_spectra/Wm", 
-                    self.get_Wm[spectrum](fields).get()
+                    f"{spectrum}_spectra/Wm",
+                    self.get_Wm[spectrum](fields).get(),
                 )
 
                 # dWmdt_forcing
@@ -921,19 +1002,19 @@ class HelicityDiag1D(FlucsDiagnostic):
         "save_elsasser": False,
     }
 
-    get_H: dict[str, Callable[..., cp.ndarray]]
-    get_dHdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dHdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
+    get_H: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
-    get_H_apar: dict[str, Callable[..., cp.ndarray]]
-    get_H_upar: dict[str, Callable[..., cp.ndarray]]
+    get_H_apar: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_H_upar: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
-    get_Hp: dict[str, Callable[..., cp.ndarray]]
-    get_dHpdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dHpdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
-    get_Hm: dict[str, Callable[..., cp.ndarray]]
-    get_dHmdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dHmdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
+    get_Hp: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHpdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHpdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_Hm: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHmdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHmdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
     def init_vars(self) -> None:
         reductions = FourierReductions(self.system)
@@ -972,12 +1053,14 @@ class HelicityDiag1D(FlucsDiagnostic):
             shape = tuple(dimensions)
 
             for name in ["H", "dHdt_forcing", "dHdt_hyperdissipation"]:
-                self.add_var(FlucsDiagnosticVariable(
-                    name=f"{spectrum}_spectra/{name}",
-                    shape=shape,
-                    dimensions=dimensions,
-                    is_complex=False,
-                ))
+                self.add_var(
+                    FlucsDiagnosticVariable(
+                        name=f"{spectrum}_spectra/{name}",
+                        shape=shape,
+                        dimensions=dimensions,
+                        is_complex=False,
+                    )
+                )
 
             self.get_H[spectrum] = reductions.get_reduction(
                 reduction_output=spectrum,
@@ -988,7 +1071,10 @@ class HelicityDiag1D(FlucsDiagnostic):
             self.get_dHdt_forcing[spectrum] = reductions.get_reduction(
                 reduction_output=spectrum,
                 functor="HelicityForcing_Functor",
-                input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                input_args=(
+                    "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                    "FLUCS_FLOAT,double,long long"
+                ),
                 complex_output=False,
             )
             self.get_dHdt_hyperdissipation[spectrum] = reductions.get_reduction(
@@ -1001,12 +1087,14 @@ class HelicityDiag1D(FlucsDiagnostic):
             # Save contributions if required
             if self.save_contributions:
                 for name in ["H_apar", "H_upar"]:
-                    self.add_var(FlucsDiagnosticVariable(
-                        name=f"{spectrum}_spectra/{name}",
-                        shape=shape,
-                        dimensions=dimensions,
-                        is_complex=False,
-                    ))
+                    self.add_var(
+                        FlucsDiagnosticVariable(
+                            name=f"{spectrum}_spectra/{name}",
+                            shape=shape,
+                            dimensions=dimensions,
+                            is_complex=False,
+                        )
+                    )
 
                 self.get_H_apar[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
@@ -1031,12 +1119,14 @@ class HelicityDiag1D(FlucsDiagnostic):
                     "dHmdt_forcing",
                     "dHmdt_hyperdissipation",
                 ]:
-                    self.add_var(FlucsDiagnosticVariable(
-                        name=f"{spectrum}_spectra/{name}",
-                        shape=shape,
-                        dimensions=dimensions,
-                        is_complex=False,
-                    ))
+                    self.add_var(
+                        FlucsDiagnosticVariable(
+                            name=f"{spectrum}_spectra/{name}",
+                            shape=shape,
+                            dimensions=dimensions,
+                            is_complex=False,
+                        )
+                    )
 
                 self.get_Hp[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
@@ -1047,14 +1137,19 @@ class HelicityDiag1D(FlucsDiagnostic):
                 self.get_dHpdt_forcing[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
                     functor="HelicityThetapForcing_Functor",
-                    input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                    input_args=(
+                        "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                        "FLUCS_FLOAT,double,long long"
+                    ),
                     complex_output=False,
                 )
-                self.get_dHpdt_hyperdissipation[spectrum] = reductions.get_reduction(
-                    reduction_output=spectrum,
-                    functor="HelicityThetapHyperdissipation_Functor",
-                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
-                    complex_output=False,
+                self.get_dHpdt_hyperdissipation[spectrum] = (
+                    reductions.get_reduction(
+                        reduction_output=spectrum,
+                        functor="HelicityThetapHyperdissipation_Functor",
+                        input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
+                        complex_output=False,
+                    )
                 )
                 self.get_Hm[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
@@ -1065,14 +1160,19 @@ class HelicityDiag1D(FlucsDiagnostic):
                 self.get_dHmdt_forcing[spectrum] = reductions.get_reduction(
                     reduction_output=spectrum,
                     functor="HelicityThetamForcing_Functor",
-                    input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                    input_args=(
+                        "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                        "FLUCS_FLOAT,double,long long"
+                    ),
                     complex_output=False,
                 )
-                self.get_dHmdt_hyperdissipation[spectrum] = reductions.get_reduction(
-                    reduction_output=spectrum,
-                    functor="HelicityThetamHyperdissipation_Functor",
-                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
-                    complex_output=False,
+                self.get_dHmdt_hyperdissipation[spectrum] = (
+                    reductions.get_reduction(
+                        reduction_output=spectrum,
+                        functor="HelicityThetamHyperdissipation_Functor",
+                        input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
+                        complex_output=False,
+                    )
                 )
 
     def ready(self) -> None:
@@ -1087,7 +1187,6 @@ class HelicityDiag1D(FlucsDiagnostic):
 
         # Iterate over spectra to save
         for spectrum in self.get_H:
-
             # H
             self.save_data(
                 f"{spectrum}_spectra/H", self.get_H[spectrum](fields).get()
@@ -1123,7 +1222,8 @@ class HelicityDiag1D(FlucsDiagnostic):
             if self.save_elsasser:
                 # Hp
                 self.save_data(
-                    f"{spectrum}_spectra/Hp", self.get_Hp[spectrum](fields).get()
+                    f"{spectrum}_spectra/Hp",
+                    self.get_Hp[spectrum](fields).get(),
                 )
 
                 # dHpdt_forcing
@@ -1145,7 +1245,8 @@ class HelicityDiag1D(FlucsDiagnostic):
 
                 # Hm
                 self.save_data(
-                    f"{spectrum}_spectra/Hm", self.get_Hm[spectrum](fields).get()
+                    f"{spectrum}_spectra/Hm",
+                    self.get_Hm[spectrum](fields).get(),
                 )
 
                 # dHmdt_forcing
@@ -1180,35 +1281,35 @@ class FluxesDiag(FlucsDiagnostic):
         "save_elsasser": False,
     }
 
-    get_W: dict[str, Callable[..., cp.ndarray]]
-    get_dWdt_nonlinear: dict[str, Callable[..., cp.ndarray]]
-    get_dWdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dWdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
+    get_W: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWdt_nonlinear: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
-    get_H: dict[str, Callable[..., cp.ndarray]]
-    get_dHdt_nonlinear: dict[str, Callable[..., cp.ndarray]]
-    get_dHdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dHdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
+    get_H: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHdt_nonlinear: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
-    get_Wp: dict[str, Callable[..., cp.ndarray]]
-    get_dWpdt_nonlinear: dict[str, Callable[..., cp.ndarray]]
-    get_dWpdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dWpdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
+    get_Wp: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWpdt_nonlinear: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWpdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWpdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
-    get_Wm: dict[str, Callable[..., cp.ndarray]]
-    get_dWmdt_nonlinear: dict[str, Callable[..., cp.ndarray]]
-    get_dWmdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dWmdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
+    get_Wm: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWmdt_nonlinear: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWmdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dWmdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
-    get_Hp: dict[str, Callable[..., cp.ndarray]]
-    get_dHpdt_nonlinear: dict[str, Callable[..., cp.ndarray]]
-    get_dHpdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dHpdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
+    get_Hp: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHpdt_nonlinear: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHpdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHpdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
-    get_Hm: dict[str, Callable[..., cp.ndarray]]
-    get_dHmdt_nonlinear: dict[str, Callable[..., cp.ndarray]]
-    get_dHmdt_forcing: dict[str, Callable[..., cp.ndarray]]
-    get_dHmdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]
+    get_Hm: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHmdt_nonlinear: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHmdt_forcing: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
+    get_dHmdt_hyperdissipation: dict[str, Callable[..., cp.ndarray]]  # noqa: N815
 
     def init_vars(self) -> None:
         reductions = FourierReductions(self.system)
@@ -1280,12 +1381,14 @@ class FluxesDiag(FlucsDiagnostic):
                     "dWdt_hyperdissipation",
                     "dWdt_error",
                 ]:
-                    self.add_var(FlucsDiagnosticVariable(
-                        name=f"{flux}_fluxes/{name}",
-                        shape=shape,
-                        dimensions=dimensions,
-                        is_complex=False,
-                    ))
+                    self.add_var(
+                        FlucsDiagnosticVariable(
+                            name=f"{flux}_fluxes/{name}",
+                            shape=shape,
+                            dimensions=dimensions,
+                            is_complex=False,
+                        )
+                    )
 
                 # Register free-energy reductions
                 self.get_W[flux] = reductions.get_reduction(
@@ -1297,22 +1400,27 @@ class FluxesDiag(FlucsDiagnostic):
                 self.get_dWdt_nonlinear[flux] = reductions.get_reduction(
                     reduction_output=reduction_output,
                     functor="FreeEnergyNonlinear_Functor",
-                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,double,long long,const FLUCS_COMPLEX (*)[HALFSIZE]",
+                    input_args=(
+                        "FLUCS_COMPLEX*,"
+                        "FLUCS_FLOAT,double,long long,"
+                        "const FLUCS_COMPLEX (*)[HALFSIZE]"
+                    ),
                     complex_output=False,
                 )
                 self.get_dWdt_forcing[flux] = reductions.get_reduction(
                     reduction_output=reduction_output,
                     functor="FreeEnergyForcing_Functor",
-                    input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                    input_args=(
+                        "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                        "FLUCS_FLOAT,double,long long"
+                    ),
                     complex_output=False,
                 )
-                self.get_dWdt_hyperdissipation[flux] = (
-                    reductions.get_reduction(
-                        reduction_output=reduction_output,
-                        functor="FreeEnergyHyperdissipation_Functor",
-                        input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
-                        complex_output=False,
-                    )
+                self.get_dWdt_hyperdissipation[flux] = reductions.get_reduction(
+                    reduction_output=reduction_output,
+                    functor="FreeEnergyHyperdissipation_Functor",
+                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
+                    complex_output=False,
                 )
 
                 # Save Elsasser diagnostics if required
@@ -1329,12 +1437,14 @@ class FluxesDiag(FlucsDiagnostic):
                         "dWmdt_hyperdissipation",
                         "dWmdt_error",
                     ]:
-                        self.add_var(FlucsDiagnosticVariable(
-                            name=f"{flux}_fluxes/{name}",
-                            shape=shape,
-                            dimensions=dimensions,
-                            is_complex=False,
-                        ))
+                        self.add_var(
+                            FlucsDiagnosticVariable(
+                                name=f"{flux}_fluxes/{name}",
+                                shape=shape,
+                                dimensions=dimensions,
+                                is_complex=False,
+                            )
+                        )
 
                     # Register Wp reductions
                     self.get_Wp[flux] = reductions.get_reduction(
@@ -1343,21 +1453,24 @@ class FluxesDiag(FlucsDiagnostic):
                         input_args="FLUCS_COMPLEX*",
                         complex_output=False,
                     )
-                    self.get_dWpdt_nonlinear[flux] = (
-                        reductions.get_reduction(
-                            reduction_output=reduction_output,
-                            functor="FreeEnergyThetapNonlinear_Functor",
-                            input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,double,long long,const FLUCS_COMPLEX (*)[HALFSIZE]",
-                            complex_output=False,
-                        )
+                    self.get_dWpdt_nonlinear[flux] = reductions.get_reduction(
+                        reduction_output=reduction_output,
+                        functor="FreeEnergyThetapNonlinear_Functor",
+                        input_args=(
+                            "FLUCS_COMPLEX*,"
+                            "FLUCS_FLOAT,double,long long,"
+                            "const FLUCS_COMPLEX (*)[HALFSIZE]"
+                        ),
+                        complex_output=False,
                     )
-                    self.get_dWpdt_forcing[flux] = (
-                        reductions.get_reduction(
-                            reduction_output=reduction_output,
-                            functor="FreeEnergyThetapForcing_Functor",
-                            input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
-                            complex_output=False,
-                        )
+                    self.get_dWpdt_forcing[flux] = reductions.get_reduction(
+                        reduction_output=reduction_output,
+                        functor="FreeEnergyThetapForcing_Functor",
+                        input_args=(
+                            "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                            "FLUCS_FLOAT,double,long long"
+                        ),
+                        complex_output=False,
                     )
                     self.get_dWpdt_hyperdissipation[flux] = (
                         reductions.get_reduction(
@@ -1377,21 +1490,24 @@ class FluxesDiag(FlucsDiagnostic):
                         input_args="FLUCS_COMPLEX*",
                         complex_output=False,
                     )
-                    self.get_dWmdt_nonlinear[flux] = (
-                        reductions.get_reduction(
-                            reduction_output=reduction_output,
-                            functor="FreeEnergyThetamNonlinear_Functor",
-                            input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,double,long long,const FLUCS_COMPLEX (*)[HALFSIZE]",
-                            complex_output=False,
-                        )
+                    self.get_dWmdt_nonlinear[flux] = reductions.get_reduction(
+                        reduction_output=reduction_output,
+                        functor="FreeEnergyThetamNonlinear_Functor",
+                        input_args=(
+                            "FLUCS_COMPLEX*,"
+                            "FLUCS_FLOAT,double,long long,"
+                            "const FLUCS_COMPLEX (*)[HALFSIZE]"
+                        ),
+                        complex_output=False,
                     )
-                    self.get_dWmdt_forcing[flux] = (
-                        reductions.get_reduction(
-                            reduction_output=reduction_output,
-                            functor="FreeEnergyThetamForcing_Functor",
-                            input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
-                            complex_output=False,
-                        )
+                    self.get_dWmdt_forcing[flux] = reductions.get_reduction(
+                        reduction_output=reduction_output,
+                        functor="FreeEnergyThetamForcing_Functor",
+                        input_args=(
+                            "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                            "FLUCS_FLOAT,double,long long"
+                        ),
+                        complex_output=False,
                     )
                     self.get_dWmdt_hyperdissipation[flux] = (
                         reductions.get_reduction(
@@ -1413,12 +1529,14 @@ class FluxesDiag(FlucsDiagnostic):
                     "dHdt_hyperdissipation",
                     "dHdt_error",
                 ]:
-                    self.add_var(FlucsDiagnosticVariable(
-                        name=f"{flux}_fluxes/{name}",
-                        shape=shape,
-                        dimensions=dimensions,
-                        is_complex=False,
-                    ))
+                    self.add_var(
+                        FlucsDiagnosticVariable(
+                            name=f"{flux}_fluxes/{name}",
+                            shape=shape,
+                            dimensions=dimensions,
+                            is_complex=False,
+                        )
+                    )
 
                 # Register helicity reductions
                 self.get_H[flux] = reductions.get_reduction(
@@ -1430,22 +1548,27 @@ class FluxesDiag(FlucsDiagnostic):
                 self.get_dHdt_nonlinear[flux] = reductions.get_reduction(
                     reduction_output=reduction_output,
                     functor="HelicityNonlinear_Functor",
-                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,double,long long,const FLUCS_COMPLEX (*)[HALFSIZE]",
+                    input_args=(
+                        "FLUCS_COMPLEX*,"
+                        "FLUCS_FLOAT,double,long long,"
+                        "const FLUCS_COMPLEX (*)[HALFSIZE]"
+                    ),
                     complex_output=False,
                 )
                 self.get_dHdt_forcing[flux] = reductions.get_reduction(
                     reduction_output=reduction_output,
                     functor="HelicityForcing_Functor",
-                    input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
+                    input_args=(
+                        "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                        "FLUCS_FLOAT,double,long long"
+                    ),
                     complex_output=False,
                 )
-                self.get_dHdt_hyperdissipation[flux] = (
-                    reductions.get_reduction(
-                        reduction_output=reduction_output,
-                        functor="HelicityHyperdissipation_Functor",
-                        input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
-                        complex_output=False,
-                    )
+                self.get_dHdt_hyperdissipation[flux] = reductions.get_reduction(
+                    reduction_output=reduction_output,
+                    functor="HelicityHyperdissipation_Functor",
+                    input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
+                    complex_output=False,
                 )
 
                 # Save Elsasser diagnostics if required
@@ -1462,12 +1585,14 @@ class FluxesDiag(FlucsDiagnostic):
                         "dHmdt_hyperdissipation",
                         "dHmdt_error",
                     ]:
-                        self.add_var(FlucsDiagnosticVariable(
-                            name=f"{flux}_fluxes/{name}",
-                            shape=shape,
-                            dimensions=dimensions,
-                            is_complex=False,
-                        ))
+                        self.add_var(
+                            FlucsDiagnosticVariable(
+                                name=f"{flux}_fluxes/{name}",
+                                shape=shape,
+                                dimensions=dimensions,
+                                is_complex=False,
+                            )
+                        )
 
                     # Register Hp reductions
                     self.get_Hp[flux] = reductions.get_reduction(
@@ -1476,28 +1601,29 @@ class FluxesDiag(FlucsDiagnostic):
                         input_args="FLUCS_COMPLEX*",
                         complex_output=False,
                     )
-                    self.get_dHpdt_nonlinear[flux] = (
-                        reductions.get_reduction(
-                            reduction_output=reduction_output,
-                            functor="HelicityThetapNonlinear_Functor",
-                            input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,double,long long,const FLUCS_COMPLEX (*)[HALFSIZE]",
-                            complex_output=False,
-                        )
+                    self.get_dHpdt_nonlinear[flux] = reductions.get_reduction(
+                        reduction_output=reduction_output,
+                        functor="HelicityThetapNonlinear_Functor",
+                        input_args=(
+                            "FLUCS_COMPLEX*,"
+                            "FLUCS_FLOAT,double,long long,"
+                            "const FLUCS_COMPLEX (*)[HALFSIZE]"
+                        ),
+                        complex_output=False,
                     )
-                    self.get_dHpdt_forcing[flux] = (
-                        reductions.get_reduction(
-                            reduction_output=reduction_output,
-                            functor="HelicityThetapForcing_Functor",
-                            input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
-                            complex_output=False,
-                        )
+                    self.get_dHpdt_forcing[flux] = reductions.get_reduction(
+                        reduction_output=reduction_output,
+                        functor="HelicityThetapForcing_Functor",
+                        input_args=(
+                            "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                            "FLUCS_FLOAT,double,long long"
+                        ),
+                        complex_output=False,
                     )
                     self.get_dHpdt_hyperdissipation[flux] = (
                         reductions.get_reduction(
                             reduction_output=reduction_output,
-                            functor=(
-                                "HelicityThetapHyperdissipation_Functor"
-                            ),
+                            functor=("HelicityThetapHyperdissipation_Functor"),
                             input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
                             complex_output=False,
                         )
@@ -1510,28 +1636,29 @@ class FluxesDiag(FlucsDiagnostic):
                         input_args="FLUCS_COMPLEX*",
                         complex_output=False,
                     )
-                    self.get_dHmdt_nonlinear[flux] = (
-                        reductions.get_reduction(
-                            reduction_output=reduction_output,
-                            functor="HelicityThetamNonlinear_Functor",
-                            input_args="FLUCS_COMPLEX*,FLUCS_FLOAT,double,long long,const FLUCS_COMPLEX (*)[HALFSIZE]",
-                            complex_output=False,
-                        )
+                    self.get_dHmdt_nonlinear[flux] = reductions.get_reduction(
+                        reduction_output=reduction_output,
+                        functor="HelicityThetamNonlinear_Functor",
+                        input_args=(
+                            "FLUCS_COMPLEX*,"
+                            "FLUCS_FLOAT,double,long long,"
+                            "const FLUCS_COMPLEX (*)[HALFSIZE]"
+                        ),
+                        complex_output=False,
                     )
-                    self.get_dHmdt_forcing[flux] = (
-                        reductions.get_reduction(
-                            reduction_output=reduction_output,
-                            functor="HelicityThetamForcing_Functor",
-                            input_args="const FLUCS_COMPLEX (*)[HALFSIZE],FLUCS_FLOAT,double,long long",
-                            complex_output=False,
-                        )
+                    self.get_dHmdt_forcing[flux] = reductions.get_reduction(
+                        reduction_output=reduction_output,
+                        functor="HelicityThetamForcing_Functor",
+                        input_args=(
+                            "const FLUCS_COMPLEX (*)[HALFSIZE],"
+                            "FLUCS_FLOAT,double,long long"
+                        ),
+                        complex_output=False,
                     )
                     self.get_dHmdt_hyperdissipation[flux] = (
                         reductions.get_reduction(
                             reduction_output=reduction_output,
-                            functor=(
-                                "HelicityThetamHyperdissipation_Functor"
-                            ),
+                            functor=("HelicityThetamHyperdissipation_Functor"),
                             input_args="FLUCS_COMPLEX*,FLUCS_FLOAT",
                             complex_output=False,
                         )
@@ -1567,7 +1694,6 @@ class FluxesDiag(FlucsDiagnostic):
 
         # Iterate over free-energy fluxes to save
         for flux in self.get_W:
-
             # dWdt
             W = self.get_W[flux](fields).get()
             W_prev = self.get_W[flux](fields_prev).get()
@@ -1593,9 +1719,7 @@ class FluxesDiag(FlucsDiagnostic):
             )
 
             # dWdt_hyperdissipation
-            result = self.get_dWdt_hyperdissipation[flux](
-                fields, adaptive_rate
-            )
+            result = self.get_dWdt_hyperdissipation[flux](fields, adaptive_rate)
             dWdt_hyperdissipation = -result.get()
             self.save_data(
                 f"{flux}_fluxes/dWdt_hyperdissipation",
@@ -1604,10 +1728,7 @@ class FluxesDiag(FlucsDiagnostic):
 
             # dWdt_error
             dWdt_error = (
-                dWdt
-                - dWdt_nonlinear
-                - dWdt_forcing
-                - dWdt_hyperdissipation
+                dWdt - dWdt_nonlinear - dWdt_forcing - dWdt_hyperdissipation
             )
             self.save_data(
                 f"{flux}_fluxes/dWdt_error",
@@ -1616,7 +1737,6 @@ class FluxesDiag(FlucsDiagnostic):
 
             # Save Elsasser diagnostics if required
             if self.save_elsasser:
-
                 # dWpdt
                 Wp = self.get_Wp[flux](fields).get()
                 Wp_prev = self.get_Wp[flux](fields_prev).get()
@@ -1711,7 +1831,6 @@ class FluxesDiag(FlucsDiagnostic):
 
         # Iterate over helicity fluxes to save
         for flux in self.get_H:
-
             # dHdt
             H = self.get_H[flux](fields).get()
             H_prev = self.get_H[flux](fields_prev).get()
@@ -1737,9 +1856,7 @@ class FluxesDiag(FlucsDiagnostic):
             )
 
             # dHdt_hyperdissipation
-            result = self.get_dHdt_hyperdissipation[flux](
-                fields, adaptive_rate
-            )
+            result = self.get_dHdt_hyperdissipation[flux](fields, adaptive_rate)
             dHdt_hyperdissipation = -result.get()
             self.save_data(
                 f"{flux}_fluxes/dHdt_hyperdissipation",
@@ -1748,10 +1865,7 @@ class FluxesDiag(FlucsDiagnostic):
 
             # dHdt_error
             dHdt_error = (
-                dHdt
-                - dHdt_nonlinear
-                - dHdt_forcing
-                - dHdt_hyperdissipation
+                dHdt - dHdt_nonlinear - dHdt_forcing - dHdt_hyperdissipation
             )
             self.save_data(
                 f"{flux}_fluxes/dHdt_error",
@@ -1760,7 +1874,6 @@ class FluxesDiag(FlucsDiagnostic):
 
             # Save Elsasser diagnostics if required
             if self.save_elsasser:
-
                 # dHpdt
                 Hp = self.get_Hp[flux](fields).get()
                 Hp_prev = self.get_Hp[flux](fields_prev).get()
