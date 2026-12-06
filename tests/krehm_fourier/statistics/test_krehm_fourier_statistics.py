@@ -42,7 +42,7 @@ def test_average_outputs(tmp_path):
     Test internal consistency in the new run, and compare to the reference
     statistics from the original single-precision run.
     """
-    reference_dir = pl.Path(__file__).parent
+    reference_dir = pl.Path(__file__).parent / "imbalanced_no_barrier"
 
     # Run the original single-precision input in an empty directory.
     with (

@@ -24,7 +24,9 @@ def test_restart_fields_and_diagnostics(tmp_path, precision, tolerances):
     """
     Reproduce the final fields and diagnostic histories of a short KREHM run.
     """
-    reference_dir = pl.Path(__file__).parent / precision
+    reference_dir = (
+        pl.Path(__file__).parent / "imbalanced_no_barrier" / precision
+    )
 
     # Copy the initial restart; reference files remain read-only.
     shutil.copy2(
