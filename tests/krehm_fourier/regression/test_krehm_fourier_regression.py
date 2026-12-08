@@ -85,6 +85,23 @@ def test_restart_fields_and_diagnostics(tmp_path, precision, tolerances):
                 f"exceeds {rtol:.3e}"
             )
 
+    # Scale finite-difference roundoff by the corresponding invariant.
+    time_derivatives = {
+        "dWdt": "free_energy/W",
+        "dWpdt": "free_energy/Wp",
+        "dWmdt": "free_energy/Wm",
+        "dHdt": "helicity/H",
+        "dHpdt": "helicity/Hp",
+        "dHmdt": "helicity/Hm",
+    }
+    with Dataset(reference_dir / "output.0d.nc") as expected:
+        time_derivative_scales = {
+            rate: np.max(
+                np.abs(np.ma.filled(expected.groups["0"][path][:], np.nan))
+            )
+            for rate, path in time_derivatives.items()
+        }
+
     # Compare all scalar, spectral and flux diagnostics at matching times.
     for filename in ("output.0d.nc", "output.1d.nc", "output.fluxes.nc"):
         variables = FlucsPostProcessing.get_netcdf_variables(
@@ -95,9 +112,11 @@ def test_restart_fields_and_diagnostics(tmp_path, precision, tolerances):
             Dataset(tmp_path / filename) as actual,
             Dataset(reference_dir / filename) as expected,
         ):
+            # Get generated and expected output
             actual_output = actual.groups["0"]
             expected_output = expected.groups["0"]
 
+            # Check that the time and timestep arrays are the same
             for name in ("time", "dt"):
                 npt.assert_array_equal(
                     np.ma.filled(actual_output[name][:], np.nan),
@@ -105,27 +124,23 @@ def test_restart_fields_and_diagnostics(tmp_path, precision, tolerances):
                     err_msg=f"{filename}/{name}",
                 )
 
-            # Finite differences of the invariants amplify roundoff by 1/dt.
-            time_derivatives = (
-                "dWdt",
-                "dWpdt",
-                "dWmdt",
-                "dHdt",
-                "dHpdt",
-                "dHmdt",
-            )
             dt = np.min(expected_output["dt"][:])
             for path in variables:
+                # Get values
                 variable = expected_output[path]
-                diagnostic_atol = atol
-                if variable.name in time_derivatives or variable.name.endswith(
-                    "_error"
-                ):
-                    diagnostic_atol /= dt
+                expected_values = np.ma.filled(variable[:], np.nan)
 
+                # Define absolute tolerances
+                diagnostic_atol = atol * np.max(np.abs(expected_values))
+                rate = variable.name.removesuffix("_error")
+                if rate in time_derivative_scales:
+                    # Finite differences amplify invariant roundoff by 1/dt.
+                    diagnostic_atol = atol * time_derivative_scales[rate] / dt
+
+                # Check that the values match within tolerances
                 npt.assert_allclose(
                     np.ma.filled(actual_output[path][:], np.nan),
-                    np.ma.filled(variable[:], np.nan),
+                    expected_values,
                     rtol=rtol,
                     atol=diagnostic_atol,
                     equal_nan=False,
