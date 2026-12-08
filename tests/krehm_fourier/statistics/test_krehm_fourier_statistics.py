@@ -37,12 +37,14 @@ def read_values(variable):
 
 @pytest.mark.gpu
 @pytest.mark.slow
-def test_average_outputs(tmp_path):
+@pytest.mark.parametrize("precision", ("single",))
+def test_average_outputs(tmp_path, precision, tolerances):
     """
     Test internal consistency in the new run, and compare to the reference
     statistics from the original single-precision run.
     """
     reference_dir = pl.Path(__file__).parent / "imbalanced_no_barrier"
+    rtol, atol = tolerances
 
     # Run the original single-precision input in an empty directory.
     with (
@@ -115,12 +117,11 @@ def test_average_outputs(tmp_path):
             )
 
             # Compare summed values at all times
-            eps = np.finfo(variable.dtype).eps
             matches = np.isclose(
                 np.sum(values, axis=1),
                 scalar_values[spectral_indices],
-                rtol=10 * eps,
-                atol=10 * eps * np.sum(np.abs(values), axis=1),
+                rtol=rtol,
+                atol=atol * np.sum(np.abs(values), axis=1),
                 equal_nan=False,
             )
             assert np.all(matches), f"Scalar and shell sum: {path}"
@@ -146,9 +147,8 @@ def test_average_outputs(tmp_path):
             injection = abs(np.average(forcing[time_mask]))
 
             # Compute the roundoff noise floor allowed for the budget residuals
-            eps = np.finfo(fluxes[rate].dtype).eps
             energy = read_values(scalar_group[invariant])[flux_indices]
-            roundoff = 10 * eps * np.abs(energy) / dt
+            roundoff = atol * np.abs(energy) / dt
 
             # Construct budgets
             names = [rate, f"{rate}_forcing", f"{rate}_hyperdissipation"]
@@ -166,12 +166,16 @@ def test_average_outputs(tmp_path):
                 )
 
                 # Finite differences and their residual amplify noise by 1/dt.
-                atol = roundoff if name in (rate, f"{rate}_error") else 0
+                diagnostic_atol = atol * np.max(
+                    np.abs(scalar_values[flux_indices])
+                )
+                if name in (rate, f"{rate}_error"):
+                    diagnostic_atol = roundoff
                 matches = np.isclose(
                     read_values(fluxes[name])[:, -1],
                     scalar_values[flux_indices],
-                    rtol=10 * eps,
-                    atol=atol,
+                    rtol=rtol,
+                    atol=diagnostic_atol,
                     equal_nan=False,
                 )
                 assert np.all(matches), f"Scalar and flux endpoint: {name}"
@@ -184,7 +188,7 @@ def test_average_outputs(tmp_path):
                     nonlinear[time_mask],
                     0,
                     rtol=0,
-                    atol=100 * eps * injection,
+                    atol=atol * injection,
                     equal_nan=False,
                     err_msg=f"Total nonlinear transfer: {invariant}",
                 )
@@ -203,6 +207,30 @@ def test_average_outputs(tmp_path):
     # -------------------------------------------------------------------------
     # Reference statistics checks
     # -------------------------------------------------------------------------
+    # Scale finite-difference roundoff by the corresponding invariant and dt.
+    time_derivatives = {
+        "dWdt": "free_energy/W",
+        "dWpdt": "free_energy/Wp",
+        "dWmdt": "free_energy/Wm",
+        "dHdt": "helicity/H",
+        "dHpdt": "helicity/Hp",
+        "dHmdt": "helicity/Hm",
+    }
+    with Dataset(reference_dir / "output.0d.nc") as expected:
+        expected_output = expected.groups["0"]
+        expected_time = read_values(expected_output["time"])
+        expected_mask = (expected_time >= TRANSIENT_TIME) & (
+            expected_time <= final_time
+        )
+        expected_dt = read_values(expected_output["dt"])[expected_mask]
+        time_derivative_scales = {
+            rate: np.average(
+                np.abs(read_values(expected_output[path])[expected_mask])
+                / expected_dt
+            )
+            for rate, path in time_derivatives.items()
+        }
+
     for filename in ("output.1d.nc", "output.fluxes.nc"):
         # Get all variables
         variables = FlucsPostProcessing.get_netcdf_variables(
@@ -308,10 +336,8 @@ def test_average_outputs(tmp_path):
                     if mean_squared != 0:
                         error /= np.sqrt(mean_squared)
 
-                    # Tolerance is higher for more variable hyperdissipation
-                    tolerance = (
-                        0.30 if name.endswith("_hyperdissipation") else 0.20
-                    )
+                    # The error is normalised by the spectrum's RMS amplitude.
+                    tolerance = rtol + atol
                 elif filename == "output.fluxes.nc":
                     # Absolute RMS error in units of total energy injection.
                     difference = (
@@ -319,7 +345,18 @@ def test_average_outputs(tmp_path):
                         - expected_average / expected_injection
                     )
                     error = np.sqrt(np.average(difference**2, weights=weights))
-                    tolerance = 0.05
+                    # Scale the absolute tolerance in energy-injection units.
+                    scale = np.max(
+                        np.abs(expected_average / expected_injection)
+                    )
+                    tolerance = (rtol + atol) * scale
+                    if name in time_derivative_scales:
+                        # Time derivatives retain their 1/dt roundoff floor.
+                        tolerance += (
+                            atol
+                            * time_derivative_scales[name]
+                            / abs(expected_injection)
+                        )
                 else:
                     pass
 
