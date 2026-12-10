@@ -38,11 +38,11 @@ def plot_1d_helicity(post, args):
         sim_color = plt.cm.rainbow(np.linspace(0, 1, len(nc_paths)))[index]
 
         # Read data from netCDF file
-        time = post.load_netcdf_variable(
+        time, boundaries, _ = post.load_netcdf_variable(
             nc_path,
             "time",
             groups=groups,
-        )[0]
+        )
         helicity, _, dims_dicts = post.load_netcdf_variable(
             nc_path,
             variable,
@@ -67,8 +67,22 @@ def plot_1d_helicity(post, args):
         mask_time = time >= (
             np.min(time) + (1.0 - fraction) * (np.max(time) - np.min(time))
         )
-        helicity_avg = np.nanmean(helicity[mask_time], axis=0)
-        helicity_std = np.nanstd(helicity[mask_time], axis=0)
+        average_time = time[mask_time]
+        average_boundaries = [
+            np.count_nonzero(mask_time[:boundary]) for boundary in boundaries
+        ]
+        helicity_avg = post.avg(
+            helicity[mask_time],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
+        helicity_std = post.std(
+            helicity[mask_time],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
         helicity_max = np.nanmax(np.abs(helicity_avg))
         helicity_norm = helicity_avg / helicity_max
 
@@ -122,7 +136,12 @@ def plot_1d_helicity(post, args):
                 )[0]
 
                 data_c = data_c[:, mask]
-                c_avg = np.nanmean(data_c[mask_time], axis=0)
+                c_avg = post.avg(
+                    data_c[mask_time],
+                    average_time,
+                    boundaries=average_boundaries,
+                    ignore_nan=True,
+                )
                 c_norm = c_avg / helicity_max
 
                 # Plot

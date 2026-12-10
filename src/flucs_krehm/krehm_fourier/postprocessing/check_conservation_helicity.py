@@ -30,6 +30,7 @@ def check_conservation_helicity(post, args):
         time, boundaries, _ = post.load_netcdf_variable(
             nc_path, "time", groups=args.groups
         )
+        average_time = time.copy()
         time[0] = np.nan
         for boundary in boundaries:
             time[boundary] = np.nan
@@ -108,8 +109,13 @@ def check_conservation_helicity(post, args):
         integrand = (
             0.5 * (dHdt_error[1:] + dHdt_error[:-1]) * np.diff(time)
         )  # Manual trapezoidal rule
+        helicity_avg = post.avg(
+            helicity[1:],
+            average_time[1:],
+            boundaries=[max(0, boundary - 1) for boundary in boundaries],
+        )
         normalisation = np.abs(
-            np.maximum(helicity[0], np.average(helicity[1:]))
+            np.maximum(helicity[0], helicity_avg)
         )  # For either decaying or steady-state problems
 
         accumulated_error = np.full_like(time, np.nan, dtype=float)

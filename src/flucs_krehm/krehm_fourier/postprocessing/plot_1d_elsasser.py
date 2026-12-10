@@ -55,11 +55,11 @@ def plot_1d_elsasser(post, args):
             continue
 
         # Read data from netCDF file
-        time = post.load_netcdf_variable(
+        time, boundaries, _ = post.load_netcdf_variable(
             nc_path,
             "time",
             groups=groups,
-        )[0]
+        )
         free_energy, _, dims_dicts = post.load_netcdf_variable(
             nc_path,
             variables["W"],
@@ -129,11 +129,35 @@ def plot_1d_elsasser(post, args):
         mask_time = time >= (
             np.min(time) + (1.0 - fraction) * (np.max(time) - np.min(time))
         )
+        average_time = time[mask_time]
+        average_boundaries = [
+            np.count_nonzero(mask_time[:boundary]) for boundary in boundaries
+        ]
 
-        Wp_avg = np.nanmean(Wp[mask_time], axis=0)
-        Wm_avg = np.nanmean(Wm[mask_time], axis=0)
-        Hp_avg = np.nanmean(Hp[mask_time], axis=0)
-        Hm_avg = np.nanmean(Hm[mask_time], axis=0)
+        Wp_avg = post.avg(
+            Wp[mask_time],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
+        Wm_avg = post.avg(
+            Wm[mask_time],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
+        Hp_avg = post.avg(
+            Hp[mask_time],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
+        Hm_avg = post.avg(
+            Hm[mask_time],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
 
         W_max = max(np.nanmax(Wp_avg), np.nanmax(Wm_avg))
         H_max = max(np.nanmax(np.abs(Hp_avg)), np.nanmax(np.abs(Hm_avg)))
