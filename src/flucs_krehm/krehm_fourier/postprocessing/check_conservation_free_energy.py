@@ -30,6 +30,7 @@ def check_conservation_free_energy(post, args):
         time, boundaries, _ = post.load_netcdf_variable(
             nc_path, "time", groups=args.groups
         )
+        average_time = time.copy()
         time[0] = np.nan
         for boundary in boundaries:
             time[boundary] = np.nan
@@ -112,8 +113,13 @@ def check_conservation_free_energy(post, args):
         integrand = (
             0.5 * (dWdt_error[1:] + dWdt_error[:-1]) * np.diff(time)
         )  # Manual trapezoidal rule
+        free_energy_avg = post.avg(
+            free_energy[1:],
+            average_time[1:],
+            boundaries=[max(0, boundary - 1) for boundary in boundaries],
+        )
         normalisation = np.abs(
-            np.maximum(free_energy[0], np.average(free_energy[1:]))
+            np.maximum(free_energy[0], free_energy_avg)
         )  # For either decaying or steady-state problems
 
         accumulated_error = np.full_like(time, np.nan, dtype=float)

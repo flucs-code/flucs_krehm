@@ -45,7 +45,9 @@ def plot_fluxes_elsasser(post, args):
         sim_color = plt.cm.rainbow(np.linspace(0, 1, len(nc_paths)))[index]
 
         # Read data from NetCDF file
-        time = post.load_netcdf_variable(nc_path, "time", groups=groups)[0]
+        time, boundaries, _ = post.load_netcdf_variable(
+            nc_path, "time", groups=groups
+        )
 
         # Load overall forcing rate
         dWdt_forcing = post.load_netcdf_variable(
@@ -58,9 +60,18 @@ def plot_fluxes_elsasser(post, args):
         mask_time = time >= (
             np.min(time) + (1.0 - fraction) * (np.max(time) - np.min(time))
         )
+        average_time = time[mask_time]
+        average_boundaries = [
+            np.count_nonzero(mask_time[:boundary]) for boundary in boundaries
+        ]
 
         # Mean measured energy injection rate
-        energy_injection_rate = np.nanmean(dWdt_forcing[mask_time, -1])
+        energy_injection_rate = post.avg(
+            dWdt_forcing[mask_time, -1],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
 
         dimensions = {}
         nonlinear_fluxes = {}
@@ -81,7 +92,12 @@ def plot_fluxes_elsasser(post, args):
             )[0]
 
             # Mean measured injection rate
-            injection_rates[sign] = np.nanmean(dWdt_forcing[mask_time, -1])
+            injection_rates[sign] = post.avg(
+                dWdt_forcing[mask_time, -1],
+                average_time,
+                boundaries=average_boundaries,
+                ignore_nan=True,
+            )
 
             # Validate dimension
             dims = next(dims for dims in reversed(dims_dicts) if dims)
@@ -97,9 +113,11 @@ def plot_fluxes_elsasser(post, args):
             mask = dimension > 0.0
             dimensions[sign] = dimension[mask]
             nonlinear_fluxes[sign] = -nonlinear[:, mask] / energy_injection_rate
-            nonlinear_fluxes_avg[sign] = np.nanmean(
+            nonlinear_fluxes_avg[sign] = post.avg(
                 nonlinear_fluxes[sign][mask_time],
-                axis=0,
+                average_time,
+                boundaries=average_boundaries,
+                ignore_nan=True,
             )
 
             # Plot nonlinear flux
@@ -128,10 +146,17 @@ def plot_fluxes_elsasser(post, args):
                     -dWdt_hyperdissipation[:, mask] / energy_injection_rate
                 )
 
-                forcing_flux_avg = np.nanmean(forcing_flux[mask_time], axis=0)
-                hyperdissipation_flux_avg = np.nanmean(
+                forcing_flux_avg = post.avg(
+                    forcing_flux[mask_time],
+                    average_time,
+                    boundaries=average_boundaries,
+                    ignore_nan=True,
+                )
+                hyperdissipation_flux_avg = post.avg(
                     hyperdissipation_flux[mask_time],
-                    axis=0,
+                    average_time,
+                    boundaries=average_boundaries,
+                    ignore_nan=True,
                 )
 
                 axs_dict[sign].plot(
