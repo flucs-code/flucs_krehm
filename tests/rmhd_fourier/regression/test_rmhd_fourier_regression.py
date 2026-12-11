@@ -1,5 +1,5 @@
 """
-Short fixed-timestep comparisons of KREHM and RMHD in the RMHD limit.
+Regression tests for reduced magnetohydrodynamics.
 """
 
 import pathlib as pl
@@ -13,8 +13,136 @@ from flucs.utilities.log_handler import FlucsLogHandler
 from netCDF4 import Dataset
 
 ################################################################################
+# Helpers
+################################################################################
+
+
+def check_fields(fields, expected, rtol):
+    """
+    Compare Fourier fields with an analytical real-space solution.
+    """
+
+    # Compute expected Fourier coefficients from the real-space fields.
+    expected_fields = np.fft.rfftn(expected, axes=(1, 2, 3), norm="forward")
+    assert fields.shape == expected_fields.shape
+
+    # Compute the relative error of the Fourier coefficients.
+    relative_error = np.linalg.norm(fields - expected_fields) / np.linalg.norm(
+        expected_fields
+    )
+    assert relative_error < rtol, f"Relative field error: {relative_error:.3e}"
+
+
+################################################################################
 # Tests
 ################################################################################
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("precision", ("single", "double"))
+@pytest.mark.parametrize("elsasser_sign", (1, -1))
+def test_elsasser_wave(
+    tmp_path, precision, elsasser_sign, tolerance, monkeypatch
+):
+    """
+    Check that a pure Elsasser state propagates at the Alfvén speed.
+    """
+
+    # Get input path
+    input_path = pl.Path(__file__).parent / "analytic_flows" / "input.toml"
+
+    # Set input parameters
+    override = {"setup.precision": precision}
+
+    with create_test_system(input_path, tmp_path, override=override) as (
+        flucs_input,
+        solver,
+        system,
+    ):
+        # Real-space grid
+        z, x, y = np.meshgrid(
+            *(2 * np.pi * np.arange(size) / size for size in system.full_tuple),
+            indexing="ij",
+        )
+
+        # Set the initial condition
+        amplitude = flucs_input["init.amplitude"]
+        phi = amplitude * (np.cos(x + z) + 0.5 * np.sin(2 * (y + z)))
+
+        def set_initial_conditions():
+            initial = np.stack((phi, elsasser_sign * phi))
+            system.fields_initial = np.fft.rfftn(
+                initial, axes=(1, 2, 3), norm="forward"
+            ).astype(system.complex)
+
+        monkeypatch.setattr(
+            system, "_set_initial_conditions", set_initial_conditions
+        )
+
+        # Run with the nonlinear terms enabled.
+        solver.run()
+
+        # Check that we reached the final time
+        time = float(system.current_time)
+        assert time == flucs_input["time.tfinal"]
+
+        # Compute propagated fields
+        z_shifted = z - elsasser_sign * time
+        phi = amplitude * (
+            np.cos(x + z_shifted) + 0.5 * np.sin(2 * (y + z_shifted))
+        )
+        expected = np.stack((phi, elsasser_sign * phi))
+
+        # Check that the final fields match the expected solution
+        check_fields(system.get_fields().get(), expected, 100 * tolerance)
+
+
+@pytest.mark.gpu
+@pytest.mark.parametrize("precision", ("single", "double"))
+def test_stationary_equilibrium(tmp_path, precision, tolerance, monkeypatch):
+    """
+    Check that a state with both Elsasser fields and vanishing brackets
+    remains stationary.
+    """
+
+    # Get input path
+    input_path = pl.Path(__file__).parent / "analytic_flows" / "input.toml"
+
+    # Set input parameters
+    override = {"setup.precision": precision}
+
+    with create_test_system(input_path, tmp_path, override=override) as (
+        flucs_input,
+        solver,
+        system,
+    ):
+        # Real-space grid
+        _, x, y = np.meshgrid(
+            *(2 * np.pi * np.arange(size) / size for size in system.full_tuple),
+            indexing="ij",
+        )
+
+        # Both fields and their perpendicular Laplacians are proportional
+        # to the same function, so all Poisson brackets vanish.
+        phi = flucs_input["init.amplitude"] * (np.cos(x) + np.sin(y))
+        expected = np.stack((phi, 0.5 * phi))
+
+        def set_initial_conditions():
+            system.fields_initial = np.fft.rfftn(
+                expected, axes=(1, 2, 3), norm="forward"
+            ).astype(system.complex)
+
+        monkeypatch.setattr(
+            system, "_set_initial_conditions", set_initial_conditions
+        )
+
+        # Run with the nonlinear terms enabled.
+        solver.run()
+
+        # The fields are independent of z and should remain fixed.
+        assert float(system.current_time) == flucs_input["time.tfinal"]
+        
+        check_fields(system.get_fields().get(), expected, 100 * tolerance)
 
 
 @pytest.mark.gpu
@@ -41,7 +169,7 @@ def test_fields_and_diagnostics(tmp_path, precision, tolerance):
 
     # Run both systems and save the output in separate directories.
     krehm_dir, rmhd_dir = tmp_path / "krehm", tmp_path / "rmhd"
-    
+
     for source, run_dir in ((krehm_input, krehm_dir), (rmhd_input, rmhd_dir)):
         with (
             create_test_system(source, run_dir) as (flucs_input, solver, _),
@@ -71,7 +199,6 @@ def test_fields_and_diagnostics(tmp_path, precision, tolerance):
 
         # Check that the fields match
         for field, name in enumerate(("phi", "apar")):
-
             # KREHM fields
             expected = (
                 krehm["fields_real"][field].filled(np.nan).astype(np.complex128)
@@ -110,7 +237,6 @@ def test_fields_and_diagnostics(tmp_path, precision, tolerance):
 
     # Compare all scalar, spectral and flux diagnostics at matching times.
     for output_name in ("0d", "1d", "fluxes"):
-
         # Get outputs
         filename = f"output.{output_name}.nc"
 
