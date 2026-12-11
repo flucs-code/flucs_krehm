@@ -78,7 +78,6 @@ def test_balanced_statistics(tmp_path):
 
             # Compare the total dissipation from the two active components.
             if filename == "output.0d.nc":
-
                 # Alias longer keys
                 key_kz = "free_energy/dWdt_hyperdissipation_kz"
                 key_kperp = "free_energy/dWdt_hyperdissipation_kperp"
@@ -91,11 +90,9 @@ def test_balanced_statistics(tmp_path):
                     actual_time[actual_mask],
                 )
                 expected_dissipation = FlucsPostProcessing.avg(
-                    (
-                        expected[key_kz][:] + expected[key_kperp][:]
-                    ).filled(np.nan)[
-                        expected_mask
-                    ],
+                    (expected[key_kz][:] + expected[key_kperp][:]).filled(
+                        np.nan
+                    )[expected_mask],
                     expected_time[expected_mask],
                 )
 
@@ -113,7 +110,6 @@ def test_balanced_statistics(tmp_path):
 
             # Normalise fluxes by each run's measured energy injection.
             if filename == "output.fluxes.nc":
-
                 # Alias longer key
                 key_forcing = "fluxes/kperp_fluxes/dWdt_forcing"
 

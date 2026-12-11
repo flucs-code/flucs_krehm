@@ -141,7 +141,7 @@ def test_stationary_equilibrium(tmp_path, precision, tolerance, monkeypatch):
 
         # The fields are independent of z and should remain fixed.
         assert float(system.current_time) == flucs_input["time.tfinal"]
-        
+
         check_fields(system.get_fields().get(), expected, 100 * tolerance)
 
 
