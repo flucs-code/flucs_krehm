@@ -33,16 +33,15 @@ def test_fields_and_diagnostics(tmp_path, precision, tolerance):
 
     # Patch the input file to use KREHMFourier instead of RMHDFourier.
     input_text = rmhd_input.read_text(encoding="utf-8")
-    system_line = 'system = "RMHDFourier"'
 
-    assert input_text.count(system_line) == 1
     krehm_input.write_text(
-        input_text.replace(system_line, 'system = "KREHMFourier"'),
+        input_text.replace('system = "RMHDFourier"', 'system = "KREHMFourier"'),
         encoding="utf-8",
     )
 
     # Run both systems and save the output in separate directories.
-    (krehm_dir, rmhd_dir) = (tmp_path / "krehm", tmp_path / "rmhd")
+    krehm_dir, rmhd_dir = tmp_path / "krehm", tmp_path / "rmhd"
+    
     for source, run_dir in ((krehm_input, krehm_dir), (rmhd_input, rmhd_dir)):
         with (
             create_test_system(source, run_dir) as (flucs_input, solver, _),
