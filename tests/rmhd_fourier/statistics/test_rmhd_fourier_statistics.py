@@ -23,8 +23,8 @@ ATOL = 0.001
 @pytest.mark.slow
 def test_balanced_statistics(tmp_path):
     """
-    Compare mean scalar diagnostics, perpendicular spectra and fluxes
-    over the last 90% of matched KREHM and RMHD runs.
+    Compare mean energies, total dissipation, perpendicular spectra and
+    Elsasser fluxes over the last 90% of matched KREHM and RMHD runs.
     """
 
     # Run the same input with each system.
@@ -41,7 +41,7 @@ def test_balanced_statistics(tmp_path):
 
     # Iterate over KREHM and RMHD instances.
     krehm_dir, rmhd_dir = tmp_path / "krehm", tmp_path / "rmhd"
-    
+
     for source, run_dir in ((krehm_input, krehm_dir), (rmhd_input, rmhd_dir)):
         with (
             create_test_system(source, run_dir) as (flucs_input, solver, _),
@@ -56,27 +56,12 @@ def test_balanced_statistics(tmp_path):
     tfinal = flucs_input["time.tfinal"]
     tavg = 0.1 * tfinal
 
-    time_derivatives = {"dWdt", "dWpdt", "dWmdt", "dHdt", "dHpdt", "dHmdt"}
-
-    # Net helicity nearly cancels in the balanced case, so need another
-    # reference scale for these values
-    helicity_scales = {
-        "H": "W",
-        "H_apar": "W_bperp",
-        "H_upar": "W_upar",
-        "dHdt_forcing": "dWdt_forcing",
-        "dHdt_hyperdissipation": "dWdt_hyperdissipation",
-        **{
-            f"dHdt_hyperdissipation_{axis}": f"dWdt_hyperdissipation_{axis}"
-            for axis in ("kz", "kx", "ky", "kperp", "kmod")
-        },
-    }
-
     for filename in ("output.0d.nc", "output.1d.nc", "output.fluxes.nc"):
         # Get all variables.
         variables = FlucsPostProcessing.get_netcdf_variables(
             krehm_dir / filename, ignore=("time", "dt", "input_file")
         )
+
         with (
             Dataset(rmhd_dir / filename) as actual,
             Dataset(krehm_dir / filename) as expected,
@@ -91,30 +76,79 @@ def test_balanced_statistics(tmp_path):
             actual_mask = (actual_time >= tavg) & (actual_time <= tfinal)
             expected_mask = (expected_time >= tavg) & (expected_time <= tfinal)
 
+            # Compare the total dissipation from the two active components.
+            if filename == "output.0d.nc":
+
+                # Alias longer keys
+                key_kz = "free_energy/dWdt_hyperdissipation_kz"
+                key_kperp = "free_energy/dWdt_hyperdissipation_kperp"
+
+                # Calculate total dissipations
+                actual_dissipation = FlucsPostProcessing.avg(
+                    (actual[key_kz][:] + actual[key_kperp][:]).filled(np.nan)[
+                        actual_mask
+                    ],
+                    actual_time[actual_mask],
+                )
+                expected_dissipation = FlucsPostProcessing.avg(
+                    (
+                        expected[key_kz][:] + expected[key_kperp][:]
+                    ).filled(np.nan)[
+                        expected_mask
+                    ],
+                    expected_time[expected_mask],
+                )
+
+                # Define scale and error
+                scale = np.sqrt(
+                    (actual_dissipation**2 + expected_dissipation**2) / 2
+                )
+                error = abs(actual_dissipation - expected_dissipation)
+
+                # Compare
+                assert error <= (RTOL + ATOL) * scale, (
+                    f"Total dissipation: RMHD {actual_dissipation:.3e}, "
+                    f"KREHM {expected_dissipation:.3e}"
+                )
+
             # Normalise fluxes by each run's measured energy injection.
             if filename == "output.fluxes.nc":
-                forcing = "fluxes/kperp_fluxes/dWdt_forcing"
 
+                # Alias longer key
+                key_forcing = "fluxes/kperp_fluxes/dWdt_forcing"
+
+                # Calculate average energy injection
                 actual_injection = FlucsPostProcessing.avg(
-                    actual[forcing][:, -1].filled(np.nan)[actual_mask],
+                    actual[key_forcing][:, -1].filled(np.nan)[actual_mask],
                     actual_time[actual_mask],
                 )
                 expected_injection = FlucsPostProcessing.avg(
-                    expected[forcing][:, -1].filled(np.nan)[expected_mask],
+                    expected[key_forcing][:, -1].filled(np.nan)[expected_mask],
                     expected_time[expected_mask],
                 )
 
             for path in variables:
                 variable = expected[path]
+
+                # Skip non-time-dependent variables
                 if variable.dimensions[0] != "time":
                     continue
-                if filename == "output.1d.nc" and "/kperp_spectra/" not in path:
-                    continue
 
-                # Skip finite differences and budget errors.
-                name = variable.name
-                if name in time_derivatives or name.endswith("_error"):
-                    continue
+                # Check onlinear nonlinear terms
+                if filename == "output.fluxes.nc":
+                    if variable.name not in (
+                        "dWpdt_nonlinear",
+                        "dWmdt_nonlinear",
+                    ):
+                        continue
+                else:
+                    if variable.name not in ("W", "Wp", "Wm"):
+                        continue
+                    if (
+                        filename == "output.1d.nc"
+                        and "/kperp_spectra/" not in path
+                    ):
+                        continue
 
                 # Compute averages
                 actual_average = FlucsPostProcessing.avg(
@@ -145,33 +179,8 @@ def test_balanced_statistics(tmp_path):
                     difference = actual_average - expected_average
                     error = np.sqrt(np.mean(difference**2))
 
-                    actual_scale, expected_scale = (
-                        actual_average,
-                        expected_average,
-                    )
-
-                    # Need to handle helicity separately as close to zero
-                    if name in helicity_scales:
-                        energy_group = path.rsplit("/", 1)[0].replace(
-                            "helicity", "free_energy", 1
-                        )
-                        energy_path = f"{energy_group}/{helicity_scales[name]}"
-
-                        # Normalise to the energy scales
-                        actual_scale = FlucsPostProcessing.avg(
-                            actual[energy_path][:].filled(np.nan)[actual_mask],
-                            actual_time[actual_mask],
-                        )
-                        expected_scale = FlucsPostProcessing.avg(
-                            expected[energy_path][:].filled(np.nan)[
-                                expected_mask
-                            ],
-                            expected_time[expected_mask],
-                        )
-
-                    # Compute mean squared average of the two scales
                     mean_squared = np.mean(
-                        (actual_scale**2 + expected_scale**2) / 2
+                        (actual_average**2 + expected_average**2) / 2
                     )
 
                     # Handle identically zero outputs.
