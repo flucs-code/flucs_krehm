@@ -33,12 +33,16 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+flucs_krehm = ["*.cuh", "**/*.cu", "**/*.cuh", "**/*.toml"]
+
 [tool.setuptools_scm]
 write_to = "src/flucs_krehm/_version.py"   # create this at build/install time
 fallback_version = "0.0"    
 
 [project.entry-points."flucs.systems"]
 KREHMFourier = "flucs_krehm.krehm_fourier.krehm_fourier:KREHMFourier"
+RMHDFourier = "flucs_krehm.rmhd_fourier.rmhd_fourier:RMHDFourier"
 
 [tool.ruff.lint]
 select = [
