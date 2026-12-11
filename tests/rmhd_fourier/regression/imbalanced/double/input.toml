@@ -1,0 +1,104 @@
+[setup]
+solver = "FourierSolver"
+system = "RMHDFourier"
+linear = false
+precision = "double"
+check_linear_matrix = false
+compiler_flags = ["--use_fast_math", "-D__NV_NO_VECTOR_DEPRECATION_DIAG"]
+
+[parameters]
+ion_charge = 1.0
+Ti_over_Te = 1.0
+rhoi = 0.0
+de = 0.0
+
+[dimensions]
+nx = 64
+ny = 64
+nz = 64
+
+[dealiasing]
+method = "phase-shift"
+truncation = "polyhedral"
+
+[timestepping]
+method = "ssprk3"
+
+[time]
+dt_max = 0.001953125
+dt_min = 0.001953125
+max_cfl = 1.00
+tfinal = 2.0
+dt_method = "continuous"
+
+[init]
+method = "elsasser"
+rand_seed = 113
+energy = 1e-3
+imbalance = 0.8
+
+[restart]
+write_restart_file = true
+restart_if_exists = false
+write_steps = 10000
+
+[forcing]
+method = "phase"
+range_kperp = [1.5, 2.5]
+range_kz    = [0.5, 1.5]
+energy_injection_rate_phi = 0.1
+energy_injection_rate_apar = 0.1
+injection_imbalance = 0.8
+
+[hyperdissipation]
+kperp = 1.5
+kperp_normalised = true
+kperp_adaptive = true
+kperp_power = 3
+
+kz = 1.5
+kz_normalised = true
+kz_adaptive = true
+kz_power = 3
+
+[output]
+write_steps = 1000
+
+[output.time]
+save_steps = 1
+diags = []
+
+[output.0d]
+save_steps = 8
+diags = [
+{name = "free_energy", options = { save_elsasser = true, save_contributions = true }},
+{name = "helicity", options = { save_elsasser = true, save_contributions = true }}
+]
+
+[output.1d]
+save_steps = 8
+diags = [
+{name = "free_energy_1d", options = {spectra=["kperp", "kx", "ky", "kz"], save_elsasser=true, save_contributions=true}},
+{name = "helicity_1d", options = {spectra=["kperp", "kx", "ky", "kz"], save_elsasser=true, save_contributions=true }}
+]
+
+[output.fluxes]
+save_steps = 8
+diags = [
+{name = "fluxes", options = {fluxes=["kperp"], save_free_energy=true, save_helicity=true, save_elsasser=true}}
+]
+
+[output.3d]
+save_steps = -1
+
+[output.realspace]
+save_steps = -1
+diags = [
+    {name = "realspace_data", options = {exclude_forcing_range=true, locations = [":,0,:,:"]}},
+]
+
+[output.eigensystem]
+save_steps = -1
+diags = [
+{name = "linear_eigensystem"},
+]

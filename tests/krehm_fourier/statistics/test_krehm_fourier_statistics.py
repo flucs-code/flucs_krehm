@@ -27,10 +27,13 @@ def _sampling_window(output, duration):
     """
     Return the selection mask and selected elapsed times for either clock.
     """
+    # Check that the time array is positive
     time = read_values(output["time"])
     assert time.ndim == 1 and time.size >= 2
     assert np.all(np.isfinite(time))
     assert np.all(np.diff(time) > 0)
+
+    # Check that the output covers the complete sampling period
     elapsed_time = time - time[0]
     assert elapsed_time[-1] >= duration, (
         f"Output does not cover the complete {duration}-unit sampling period."

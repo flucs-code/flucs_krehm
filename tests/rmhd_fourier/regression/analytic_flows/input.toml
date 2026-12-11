@@ -1,0 +1,30 @@
+[setup]
+solver = "FourierSolver"
+system = "RMHDFourier"
+
+[dimensions]
+nx = 24
+ny = 24
+nz = 12
+
+[parameters]
+rhoi = 0.0
+de = 0.0
+
+[dealiasing]
+method = "phase-shift"
+truncation = "polyhedral"
+
+[init]
+amplitude = 0.2
+
+[timestepping]
+method = "ssprk3e"
+
+[time]
+dt_method = "continuous"
+dt_max = 0.0078125
+tfinal = 0.5
+
+[restart]
+write_restart_file = false
