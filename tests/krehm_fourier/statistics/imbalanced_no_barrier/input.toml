@@ -27,7 +27,7 @@ method = "ssprk3"
 [time]
 dt_max = 0.02
 max_cfl = 1.00
-tfinal = 500.0
+tfinal = 50.0
 dt_method = "continuous"
 
 [init]
@@ -38,7 +38,8 @@ imbalance = 0.8
 
 [restart]
 write_restart_file = true
-restart_if_exists = true
+restart_if_exists = false
+restart_from = "restart.initial.nc"
 write_steps = 10000
 
 [forcing]
