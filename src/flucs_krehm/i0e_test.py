@@ -1,10 +1,9 @@
-from pathlib import Path
 import time
+from pathlib import Path
 
 import cupy as cp
 import numpy as np
 from scipy.special import i0e
-
 
 RHOI2 = 1.0
 BLOCK_SIZE = 512
@@ -61,10 +60,12 @@ __global__ void one_minus_gamma0_over_alpha_test_kernel(
 }
 """
 
+
 def get_float_type(precision: str):
     if precision == "single":
         return np.float32
     return np.float64
+
 
 def compile_module(cutoff: float, precision: str):
     options = [
@@ -84,6 +85,7 @@ def compile_module(cutoff: float, precision: str):
     )
     module.compile()
     return module
+
 
 def run_i0e_test(
     n: int,
@@ -112,9 +114,7 @@ def run_i0e_test(
     grid_size = (n + BLOCK_SIZE - 1) // BLOCK_SIZE
 
     i0e_kernel(
-        (grid_size,),
-        (BLOCK_SIZE,),
-        (input_cuda, output_cuda, np.int32(n))
+        (grid_size,), (BLOCK_SIZE,), (input_cuda, output_cuda, np.int32(n))
     )
 
     max_relative_error = np.max(np.abs((output - output_cuda.get()) / output))
@@ -123,16 +123,18 @@ def run_i0e_test(
     start_time = time.time()
     for _ in range(iterations):
         i0e_kernel(
-            (grid_size,),
-            (BLOCK_SIZE,),
-            (input_cuda, output_cuda, np.int32(n))
+            (grid_size,), (BLOCK_SIZE,), (input_cuda, output_cuda, np.int32(n))
         )
 
     cp.cuda.runtime.deviceSynchronize()
     end_time = time.time()
 
-    print(f"Time per iteration: {((end_time - start_time) / iterations):.16e} seconds.")
+    print(
+        "Time per iteration: "
+        f"{((end_time - start_time) / iterations):.16e} seconds."
+    )
     print()
+
 
 def run_gamma0_test(
     n: int,
@@ -151,9 +153,7 @@ def run_gamma0_test(
 
     module = compile_module(cutoff, precision)
 
-    print(
-        f"Taylor cut off is set to alpha = {cutoff:.5e}"
-    )
+    print(f"Taylor cut off is set to alpha = {cutoff:.5e}")
 
     i0e_kernel = module.get_function("i0e_test_kernel")
     one_minus_gamma0_over_alpha_test_kernel = module.get_function(
@@ -167,7 +167,7 @@ def run_gamma0_test(
 
     input_scipy_double = np.zeros(n, dtype=np.float64)
     input_scipy_double[:] = alpha.get()[:]
-    
+
     output_scipy_double = np.empty(n, dtype=np.float64)
     output_scipy_double[0] = 1.0
     output_scipy_double[1:] = (
@@ -176,15 +176,9 @@ def run_gamma0_test(
 
     grid_size = (n + BLOCK_SIZE - 1) // BLOCK_SIZE
 
-    i0e_kernel(
-        (grid_size,),
-        (BLOCK_SIZE,),
-        (alpha, output_direct, np.int32(n))
-    )
+    i0e_kernel((grid_size,), (BLOCK_SIZE,), (alpha, output_direct, np.int32(n)))
     one_minus_gamma0_over_alpha_test_kernel(
-        (grid_size,),
-        (BLOCK_SIZE,),
-        (kperp2, output_taylor, np.int32(n))
+        (grid_size,), (BLOCK_SIZE,), (kperp2, output_taylor, np.int32(n))
     )
 
     output_direct[0] = 1.0
@@ -192,8 +186,11 @@ def run_gamma0_test(
 
     num_alphas_with_taylor = alpha[alpha < cutoff].shape[0]
 
-    print(f"Number of alphas using Taylor approximation: {num_alphas_with_taylor:.5e}")
-    print("")
+    print(
+        "Number of alphas using Taylor approximation: "
+        f"{num_alphas_with_taylor:.5e}"
+    )
+    print()
     print("Transition samples:")
 
     for i in range(num_alphas_with_taylor - 2, num_alphas_with_taylor + 2):
@@ -206,9 +203,9 @@ def run_gamma0_test(
 
     # Get averaged statistics
     diff = output_taylor - output_direct
-    max_relative_error_direct = cp.max(
-        cp.abs(diff[1:] / output_taylor[1:])
-    ).get().item()
+    max_relative_error_direct = (
+        cp.max(cp.abs(diff[1:] / output_taylor[1:])).get().item()
+    )
 
     output_taylor_as_double = np.zeros(n, dtype=np.float64)
     output_taylor_as_double[:] = output_taylor.get()[:]
@@ -221,16 +218,18 @@ def run_gamma0_test(
         np.argmax(np.abs(diff[1:] / output_scipy_double[1:])) + 1
     )
 
-    print(f"Max relative difference at alpha = {alpha[max_relative_error_index]:.16e}\n"
-          f"Associated errors:\n"
-          f"  direct: {max_relative_error_direct:.16e}\n"
-          f"  scipy : {max_relative_error_scipy:.16e}\n"
-          )
+    print(
+        "Max relative difference at alpha = "
+        f"{alpha[max_relative_error_index]:.16e}\n"
+        f"Associated errors:\n"
+        f"  direct: {max_relative_error_direct:.16e}\n"
+        f"  scipy : {max_relative_error_scipy:.16e}\n"
+    )
+
 
 # Run tests
 if __name__ == "__main__":
-    
-    print("")
+    print()
 
     # Number of iterations to time for
     iterations = 1000

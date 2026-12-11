@@ -2,37 +2,43 @@
 Pseudospectral Fourier implementation of the isothermal KREHM system from
 Adkins et al. (2024).
 """
+
 from __future__ import annotations
 
 from typing import ClassVar
 
 import numpy as np
-from scipy.special import i0e
 from flucs import cupy as cp
 from flucs.diagnostic import FlucsDiagnostic
-from flucs.solvers.fourier.fourier_system import FourierSystem, FourierSystemForcing
 from flucs.input import InvalidFlucsInputFileError
-from flucs.utilities.messages import flucsprint
+from flucs.solvers.fourier.fourier_system import (
+    FourierSystem,
+    FourierSystemForcing,
+)
 from flucs.utilities.cupy import KernelWrapper
+from flucs.utilities.messages import flucsprint
+from scipy.special import i0e
 
 from .krehm_fourier_diagnostics import (
+    FluxesDiag,
     FreeEnergyDiag,
     FreeEnergyDiag1D,
-    FluxesDiag,
     HelicityDiag,
     HelicityDiag1D,
 )
 from .krehm_fourier_forcing import (
     KREHMFourierElsasserForcing,
     KREHMFourierMeyrandForcing,
-    KREHMFourierPhaseForcing
+    KREHMFourierPhaseForcing,
 )
+
 
 class KREHMFourier(FourierSystem):
     """
     Fourier solver for the isothermal KREHM system.
 
     """
+
     number_of_fields = 2
     number_of_dft_derivatives = 6
     number_of_dft_bits = 5
@@ -68,9 +74,7 @@ class KREHMFourier(FourierSystem):
     def register_kernels(self) -> None:
         super().register_kernels()
 
-        nonlinear_bits_shared_mem = (
-            self.cuda_block_size * self.float().nbytes
-        )
+        nonlinear_bits_shared_mem = self.cuda_block_size * self.float().nbytes
 
         # Register kernels
         self.find_derivatives_kernel = KernelWrapper(
@@ -135,19 +139,31 @@ class KREHMFourier(FourierSystem):
         super()._allocate_memory()
 
         # Pointers to phi and apar for easier access
-        self.phi = [cp.ndarray((self.nz, self.nx, self.half_ny),
-                               dtype=self.complex,
-                               memptr=self.fields[0][0, 0, 0, 0].data),
-                    cp.ndarray((self.nz, self.nx, self.half_ny),
-                               dtype=self.complex,
-                               memptr=self.fields[1][0, 0, 0, 0].data),]
+        self.phi = [
+            cp.ndarray(
+                (self.nz, self.nx, self.half_ny),
+                dtype=self.complex,
+                memptr=self.fields[0][0, 0, 0, 0].data,
+            ),
+            cp.ndarray(
+                (self.nz, self.nx, self.half_ny),
+                dtype=self.complex,
+                memptr=self.fields[1][0, 0, 0, 0].data,
+            ),
+        ]
 
-        self.apar = [cp.ndarray((self.nz, self.nx, self.half_ny),
-                                dtype=self.complex,
-                                memptr=self.fields[0][1, 0, 0, 0].data),
-                     cp.ndarray((self.nz, self.nx, self.half_ny),
-                                dtype=self.complex,
-                                memptr=self.fields[1][1, 0, 0, 0].data),]
+        self.apar = [
+            cp.ndarray(
+                (self.nz, self.nx, self.half_ny),
+                dtype=self.complex,
+                memptr=self.fields[0][1, 0, 0, 0].data,
+            ),
+            cp.ndarray(
+                (self.nz, self.nx, self.half_ny),
+                dtype=self.complex,
+                memptr=self.fields[1][1, 0, 0, 0].data,
+            ),
+        ]
 
         # All fields and derivatives to be transformed to real space
         # are kept in one huge array (dft_derivatives).
@@ -160,9 +176,9 @@ class KREHMFourier(FourierSystem):
         # 5: kperp2apar
 
         # The NL bits here are
-        # 0: dxphi * one_minus_gamma0_over_alpha * kperp2 * phi 
+        # 0: dxphi * one_minus_gamma0_over_alpha * kperp2 * phi
         #   - dxapar * kperp2apar
-        # 1: dyphi * one_minus_gamma0_over_alpha * kperp2 * phi 
+        # 1: dyphi * one_minus_gamma0_over_alpha * kperp2 * phi
         #   - dyapar * kperp2apar
         # 2: de2 * dxphi * kperp2 * apar
         #   - 0.5 (Z/tau) rhoi2 * dxapar * (1-Gamma0)/alpha * kperp2 * phi
@@ -171,7 +187,7 @@ class KREHMFourier(FourierSystem):
         # 4: dxphi * dyapar - dyphi * dxapar
 
         # The arrays for the above are handled by FourierSystem.
-        # There are no system-specific arrays that we need to allocate here 
+        # There are no system-specific arrays that we need to allocate here
 
     def _interpret_input(self):
         """Checks if the input file makes sense"""
@@ -196,7 +212,7 @@ class KREHMFourier(FourierSystem):
         self.rhoi
         self.de
 
-        All other parameters are to allow the user flexibility in how they 
+        All other parameters are to allow the user flexibility in how they
         specify the physical input parameters.
         """
 
@@ -223,9 +239,9 @@ class KREHMFourier(FourierSystem):
         # Handle eRMHD limit
         if self.input["parameters.ermhd"]:
             flucsprint(
-                "Running in electron-RMHD limit, " \
-                "overriding existing lengthscale parameters.", 
-                source=self
+                "Running in electron-RMHD limit, "
+                "overriding existing lengthscale parameters.",
+                source=self,
             )
 
             # Override parameters with appropriate values
@@ -238,9 +254,8 @@ class KREHMFourier(FourierSystem):
             ZTe_over_Ti = self.ion_charge / self.Ti_over_Te
 
             self.ZTe_over_Ti = (
-                  (ZTe_over_Ti - (betai * (1.0 + ZTe_over_Ti) / 2.0))
-                / (1.0         + (betai * (1.0 + ZTe_over_Ti) / 2.0))
-            )
+                ZTe_over_Ti - (betai * (1.0 + ZTe_over_Ti) / 2.0)
+            ) / (1.0 + (betai * (1.0 + ZTe_over_Ti) / 2.0))
         else:
             # Use the usual definition
             self.ZTe_over_Ti = self.ion_charge / self.Ti_over_Te
@@ -259,19 +274,17 @@ class KREHMFourier(FourierSystem):
         if de == 0.0:
             betae_over_mass_ratio = np.inf
         elif de > 0.0:
-            betae_over_mass_ratio = (
-                (ion_charge**2 / Ti_over_Te) * (rhoi / de)**2
-            )
+            betae_over_mass_ratio = (ion_charge**2 / Ti_over_Te) * (
+                rhoi / de
+            ) ** 2
         elif betae_over_mass_ratio > 0.0:
-            de = ion_charge * rhoi / np.sqrt(
-                Ti_over_Te * betae_over_mass_ratio
-            )
+            de = ion_charge * rhoi / np.sqrt(Ti_over_Te * betae_over_mass_ratio)
         else:
             raise InvalidFlucsInputFileError(
                 "Please specify at least one of parameters.de and "
                 "parameters.betae_over_mass_ratio."
             )
-        
+
         self.de = de
         self.betae_over_mass_ratio = betae_over_mass_ratio
 
@@ -287,7 +300,6 @@ class KREHMFourier(FourierSystem):
 
         # Handle known initialisation types
         match self.input["init.method"]:
-
             case "elsasser":
                 # Validate parameters
                 energy = self.input["init.energy"]
@@ -319,11 +331,9 @@ class KREHMFourier(FourierSystem):
 
                 # Envelope
                 envelope = (kperp2 ** self.input["init.power"]) * np.exp(
-                    -2.0 * (kperp2 /  self.input["init.width"] ** 2)
+                    -2.0 * (kperp2 / self.input["init.width"] ** 2)
                 )
-                envelope[
-                    ~((kperp2 > 0.0) & valid_kz & solved_grid_mask)
-                ] = 0.0
+                envelope[~((kperp2 > 0.0) & valid_kz & solved_grid_mask)] = 0.0
 
                 # Weight for wavenumber summation
                 weight = np.ones(
@@ -344,7 +354,8 @@ class KREHMFourier(FourierSystem):
                     theta[solved_grid_mask] = (
                         envelope[solved_grid_mask]
                         * np.exp(
-                            1j * random.uniform(
+                            1j
+                            * random.uniform(
                                 0.0,
                                 2.0 * np.pi,
                                 size=number_of_solved_modes,
@@ -353,15 +364,14 @@ class KREHMFourier(FourierSystem):
                     ).astype(self.complex)
 
                     # Handle reality condition
-                    theta[-1, :, 0] = np.conj(
-                        theta[+1, conjugate_ikx, 0]
-                    )
+                    theta[-1, :, 0] = np.conj(theta[+1, conjugate_ikx, 0])
                     theta[~solved_grid_mask] = 0
 
                     # Scale by free-energy contribution
-                    W_theta = 0.5 * np.sum(
-                        weight * kperp2 * theta * np.conj(theta)
-                    ).real
+                    W_theta = (
+                        0.5
+                        * np.sum(weight * kperp2 * theta * np.conj(theta)).real
+                    )
                     thetas.append(np.sqrt(target / W_theta) * theta)
 
                 # Unpack thetas
@@ -370,9 +380,9 @@ class KREHMFourier(FourierSystem):
                 # Convert to evolved fields
                 phi, apar = self.compute_fields_from_thetas(thetap, thetam)
 
-                self.fields_initial = np.stack(
-                    (phi, apar), axis=0
-                ).astype(self.complex)
+                self.fields_initial = np.stack((phi, apar), axis=0).astype(
+                    self.complex
+                )
 
             case _:
                 # Fallback to solver-side initial conditions
@@ -414,15 +424,10 @@ class KREHMFourier(FourierSystem):
     def finish_time_step(self) -> None:
         super().finish_time_step()
 
-
     def compute_linear_matrix_reference(self) -> np.ndarray:
         # Initialise linear matrix
         linear_matrix = np.zeros(
-            (
-                self.number_of_fields,
-                self.number_of_fields,
-                *self.half_tuple
-            ),
+            (self.number_of_fields, self.number_of_fields, *self.half_tuple),
             dtype=self.complex,
         )
 
@@ -434,8 +439,8 @@ class KREHMFourier(FourierSystem):
         de = self.de
 
         # Construct useful functions
-        taubarinv, one_minus_gamma0_over_alpha = (
-            self.compute_ion_flr_terms(kperp2)
+        taubarinv, one_minus_gamma0_over_alpha = self.compute_ion_flr_terms(
+            kperp2
         )
 
         # phi-phi
@@ -445,8 +450,8 @@ class KREHMFourier(FourierSystem):
         linear_matrix[0, 1, :, :, :] = 1j * kz / one_minus_gamma0_over_alpha
 
         # apar-phi
-        linear_matrix[1, 0, :, :, :] = 1j * kz * (
-            (1 + taubarinv) / (1 + kperp2 * de**2)
+        linear_matrix[1, 0, :, :, :] = (
+            1j * kz * ((1 + taubarinv) / (1 + kperp2 * de**2))
         )
 
         # apar-apar
@@ -455,12 +460,11 @@ class KREHMFourier(FourierSystem):
         return linear_matrix
 
     def compute_ion_flr_terms(
-            self, 
-            kperp2: np.ndarray
-        ) -> tuple[np.ndarray, np.ndarray]:
+        self, kperp2: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
         """
         Computes the useful functions taubarinv and one_minus_gamma0_over_alpha
-        that appear in various places in the equations using CPU memory. 
+        that appear in various places in the equations using CPU memory.
         """
 
         # Construct functions
@@ -470,20 +474,14 @@ class KREHMFourier(FourierSystem):
         taubarinv = self.ZTe_over_Ti * (1.0 - gamma0)
 
         one_minus_gamma0_over_alpha = np.divide(
-            1.0 - gamma0,
-            alpha,
-            out=np.ones_like(alpha),
-            where=(alpha != 0.0)
+            1.0 - gamma0, alpha, out=np.ones_like(alpha), where=(alpha != 0.0)
         )
 
         return taubarinv, one_minus_gamma0_over_alpha
 
-    def compute_phase_velocity(
-            self,
-            kperp2: np.ndarray
-        ) -> np.ndarray:
+    def compute_phase_velocity(self, kperp2: np.ndarray) -> np.ndarray:
         """
-        Computes the phase velocity (normalised to the Alfven speed) using 
+        Computes the phase velocity (normalised to the Alfven speed) using
         CPU memory.
 
         """
@@ -494,24 +492,22 @@ class KREHMFourier(FourierSystem):
 
         # Construct phase velocity
         vphase = np.sqrt(
-            (self.ZTe_over_Ti * alpha + 1.0/one_minus_gamma0_over_alpha) /
-            (1.0 + kperp2 * self.de**2)  
+            (self.ZTe_over_Ti * alpha + 1.0 / one_minus_gamma0_over_alpha)
+            / (1.0 + kperp2 * self.de**2)
         )
 
         return vphase
 
     def compute_thetas_from_fields(
-            self, 
-            phi: np.ndarray, 
-            apar: np.ndarray
-        ) -> tuple[np.ndarray, np.ndarray]:
+        self, phi: np.ndarray, apar: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
         """
         Given the Fourier-space fields, computes the corresponding Elsasser
-        potentials using CPU memory. 
+        potentials using CPU memory.
 
         """
         # Construct wavenumbers
-        kz, kx, ky = self.get_broadcast_wavenumbers()
+        _kz, kx, ky = self.get_broadcast_wavenumbers()
         kperp2 = kx**2 + ky**2
 
         # Construct ion FLR functions
@@ -529,22 +525,20 @@ class KREHMFourier(FourierSystem):
         return thetap, thetam
 
     def compute_fields_from_thetas(
-            self, 
-            thetap: np.ndarray, 
-            thetam: np.ndarray
-        ) -> tuple[np.ndarray, np.ndarray]:
+        self, thetap: np.ndarray, thetam: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
         """
-        Given the Fourier-space Elsasser potentials, computes the corresponding 
+        Given the Fourier-space Elsasser potentials, computes the corresponding
         fields using CPU memory.
 
         """
         # Construct wavenumbers
-        kz, kx, ky = self.get_broadcast_wavenumbers()
+        _kz, kx, ky = self.get_broadcast_wavenumbers()
         kperp2 = kx**2 + ky**2
 
         # Construct ion FLR functions
-        taubarinv, one_minus_gamma0_over_alpha = (
-            self.compute_ion_flr_terms(kperp2)
+        _taubarinv, one_minus_gamma0_over_alpha = self.compute_ion_flr_terms(
+            kperp2
         )
 
         # Construct phase velocity
@@ -553,11 +547,11 @@ class KREHMFourier(FourierSystem):
         # Construct fields
         phi_factor = vphase * one_minus_gamma0_over_alpha
 
-        phi  = 0.5 * (thetap + thetam) / (
-            np.sqrt(1 + kperp2 * self.de**2) * phi_factor
+        phi = (
+            0.5
+            * (thetap + thetam)
+            / (np.sqrt(1 + kperp2 * self.de**2) * phi_factor)
         )
-        apar = 0.5 * (thetap - thetam) / (
-            np.sqrt(1 + kperp2 * self.de**2)
-        )
+        apar = 0.5 * (thetap - thetam) / (np.sqrt(1 + kperp2 * self.de**2))
 
         return phi, apar

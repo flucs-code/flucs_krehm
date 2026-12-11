@@ -3,13 +3,11 @@ import pathlib as pl
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 from flucs.postprocessing import FlucsPostProcessing
 from flucs.utilities.messages import flucsprint
 
 
 def plot_1d_helicity(post, args):
-
     # Alias arguments
     dimension_name = args.dimension
     groups = args.groups
@@ -35,17 +33,20 @@ def plot_1d_helicity(post, args):
 
     # Iterate over output files
     for index, nc_path in enumerate(nc_paths):
-
         # Assign identifiers
         sim_label = pl.Path(nc_path).parent.name
         sim_color = plt.cm.rainbow(np.linspace(0, 1, len(nc_paths)))[index]
 
         # Read data from netCDF file
-        time = post.load_netcdf_variable(
-            nc_path, "time", groups=groups,
-        )[0]
+        time, boundaries, _ = post.load_netcdf_variable(
+            nc_path,
+            "time",
+            groups=groups,
+        )
         helicity, _, dims_dicts = post.load_netcdf_variable(
-            nc_path, variable, groups=groups,
+            nc_path,
+            variable,
+            groups=groups,
         )
 
         # Validate dimension
@@ -66,8 +67,22 @@ def plot_1d_helicity(post, args):
         mask_time = time >= (
             np.min(time) + (1.0 - fraction) * (np.max(time) - np.min(time))
         )
-        helicity_avg = np.nanmean(helicity[mask_time], axis=0)
-        helicity_std = np.nanstd(helicity[mask_time], axis=0)
+        average_time = time[mask_time]
+        average_boundaries = [
+            np.count_nonzero(mask_time[:boundary]) for boundary in boundaries
+        ]
+        helicity_avg = post.avg(
+            helicity[mask_time],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
+        helicity_std = post.std(
+            helicity[mask_time],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
         helicity_max = np.nanmax(np.abs(helicity_avg))
         helicity_norm = helicity_avg / helicity_max
 
@@ -75,7 +90,7 @@ def plot_1d_helicity(post, args):
             rf"avg(H) = {np.sum(helicity_avg):+.3e} "
             rf"± {np.sum(helicity_std):.3e}, "
             rf"max(|H_k|) = {helicity_max:.3e} ({sim_label})",
-            source=plot_1d_helicity
+            source=plot_1d_helicity,
         )
 
         # Plot data
@@ -85,17 +100,15 @@ def plot_1d_helicity(post, args):
             label=sim_label,
             linewidth=1.5,
             color=sim_color,
-            linestyle="solid"
+            linestyle="solid",
         )
 
         # Plot contributions if required
         if args.contributions:
-
             # Check if variables are present
             nc_variables = post.get_netcdf_variables(nc_path)
             missing_variables = [
-                v for v in components.values()
-                if v not in nc_variables
+                v for v in components.values() if v not in nc_variables
             ]
 
             if missing_variables:
@@ -103,7 +116,7 @@ def plot_1d_helicity(post, args):
                     f"{sim_label}: helicity contributions were requested but "
                     "are not available. Please check output files.",
                     source=plot_1d_helicity,
-                    message_type="warning"
+                    message_type="warning",
                 )
                 continue
 
@@ -115,7 +128,6 @@ def plot_1d_helicity(post, args):
 
             # Iterate over components
             for c, variable_c in components.items():
-
                 # Extract and process data
                 data_c = post.load_netcdf_variable(
                     nc_path,
@@ -124,7 +136,12 @@ def plot_1d_helicity(post, args):
                 )[0]
 
                 data_c = data_c[:, mask]
-                c_avg = np.nanmean(data_c[mask_time], axis=0)
+                c_avg = post.avg(
+                    data_c[mask_time],
+                    average_time,
+                    boundaries=average_boundaries,
+                    ignore_nan=True,
+                )
                 c_norm = c_avg / helicity_max
 
                 # Plot
@@ -198,12 +215,11 @@ def plot_1d_helicity(post, args):
 
 
 if __name__ == "__main__":
-
     parser = argparse.ArgumentParser(
         parents=[FlucsPostProcessing.parser()],
         description=(
             "Plot 1D helicity spectrum for the isothermal KREHM system."
-        )
+        ),
     )
 
     parser.add_argument(

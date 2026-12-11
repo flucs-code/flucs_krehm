@@ -3,12 +3,10 @@ import pathlib as pl
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 from flucs.postprocessing import FlucsPostProcessing
 
 
 def plot_fluxes_free_energy(post, args):
-
     # Alias arguments
     dimension_name = args.dimension
     groups = args.groups
@@ -30,13 +28,14 @@ def plot_fluxes_free_energy(post, args):
 
     # Iterate over output files
     for index, nc_path in enumerate(nc_paths):
-
         # Assign identifiers
         sim_label = pl.Path(nc_path).parent.name
         sim_color = plt.cm.rainbow(np.linspace(0, 1, len(nc_paths)))[index]
 
         # Read data from netCDF file
-        time = post.load_netcdf_variable(nc_path, "time", groups=groups)[0]
+        time, boundaries, _ = post.load_netcdf_variable(
+            nc_path, "time", groups=groups
+        )
         nonlinear, _, dims_dicts = post.load_netcdf_variable(
             nc_path,
             variables["nonlinear"],
@@ -65,13 +64,27 @@ def plot_fluxes_free_energy(post, args):
         mask_time = time >= (
             np.min(time) + (1.0 - fraction) * (np.max(time) - np.min(time))
         )
+        average_time = time[mask_time]
+        average_boundaries = [
+            np.count_nonzero(mask_time[:boundary]) for boundary in boundaries
+        ]
 
         # Mean measured energy injection rate
-        energy_injection_rate = np.nanmean(dWdt_forcing[mask_time, -1])
+        energy_injection_rate = post.avg(
+            dWdt_forcing[mask_time, -1],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
 
         # Nonlinear flux
         nonlinear_flux = -nonlinear[:, mask] / energy_injection_rate
-        nonlinear_flux_avg = np.nanmean(nonlinear_flux[mask_time], axis=0)
+        nonlinear_flux_avg = post.avg(
+            nonlinear_flux[mask_time],
+            average_time,
+            boundaries=average_boundaries,
+            ignore_nan=True,
+        )
 
         # Plot nonlinear flux
         ax.plot(
@@ -94,18 +107,22 @@ def plot_fluxes_free_energy(post, args):
             forcing_flux = (
                 dWdt_forcing[:, -1, None] - dWdt_forcing[:, mask]
             ) / energy_injection_rate
-            
+
             hyperdissipation_flux = (
                 -dWdt_hyperdissipation[:, mask] / energy_injection_rate
             )
 
-            forcing_flux_avg = np.nanmean(
+            forcing_flux_avg = post.avg(
                 forcing_flux[mask_time],
-                axis=0,
+                average_time,
+                boundaries=average_boundaries,
+                ignore_nan=True,
             )
-            hyperdissipation_flux_avg = np.nanmean(
+            hyperdissipation_flux_avg = post.avg(
                 hyperdissipation_flux[mask_time],
-                axis=0,
+                average_time,
+                boundaries=average_boundaries,
+                ignore_nan=True,
             )
 
             ax.plot(
@@ -127,7 +144,6 @@ def plot_fluxes_free_energy(post, args):
 
         # Plot nonlinear flux evolution over time
         if args.time:
-
             # Initialise individual plot
             fig_time, ax_time = plt.subplots(1, 1, layout="constrained")
             fig_name_time = (
@@ -175,7 +191,9 @@ def plot_fluxes_free_energy(post, args):
             colorbar.set_label("Time")
 
             ax_time.axhline(0.0, color="grey", linestyle="solid", linewidth=1.0)
-            ax_time.axhline(1.0, color="grey", linestyle="dotted", linewidth=1.0)
+            ax_time.axhline(
+                1.0, color="grey", linestyle="dotted", linewidth=1.0
+            )
             ax_time.set_xlabel(dimension_name)
             ax_time.set_ylabel(r"$\Pi_W/\epsilon_W$")
             ax_time.set_xscale("log")
@@ -216,7 +234,6 @@ def plot_fluxes_free_energy(post, args):
 
 
 if __name__ == "__main__":
-
     # Setup parser
     parser = argparse.ArgumentParser(
         parents=[FlucsPostProcessing.parser()],
